@@ -323,6 +323,28 @@ window.pUserAct = function (mid, el) {
 var ACT_BTN = 'border-radius:6px;padding:5px 6px;font-size:12px;font-weight:700;'
     + 'cursor:pointer;font-family:inherit;white-space:nowrap;text-align:center';
 
+// HTML断片への差し込み前に必ず通すエスケープ(オペレーター管理と同実装・2026-09-01 全体レビュー反映)
+function esc(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// 適用済みの絞り込み条件だけを再評価する。pSearch は入力欄の現在値(未確定の下書き)を
+// 読んで適用してしまうため、行の書き換え後の再評価はこちらを使う(オペレーター管理の
+// pOpRefilter と同じ是正・2026-09-01 全体レビュー反映)
+window.pUserRefilter = function () {
+    var list = document.getElementById('usersList');
+    if (list) { window.pFilter('usersList', list.__pConds || {}); }
+};
+
+// モーダルを閉じた後、フォーカスの復帰先(行内ボタン)が絞り込みで隠れた・行ごと消えた場合は
+// 一覧へフォーカスを移す(オペレーター管理の pOpFocusListIfLost と同じ是正)
+window.pUserFocusListIfLost = function () {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.offsetParent !== null) { return; }
+    var list = document.getElementById('usersList');
+    if (list) { list.setAttribute('tabindex', '-1'); list.focus(); }
+};
+
 function detailBtn(uid) {
     return '<button style="background:var(--a-surface);color:var(--a-fg);border:1px solid var(--a-border-strong);' + ACT_BTN + '"'
         + ' onclick="event.stopPropagation();location.href=\'user-detail.html?id=' + uid + '\'">詳細</button>';
@@ -342,14 +364,16 @@ function setStatus(row, status) {
 
 window.pUserStop = function () {
     if (P_TARGET) { setStatus(P_TARGET, '停止'); window.pToast(P_TARGET.getAttribute('data-f-uid') + ' を停止しました'); }
-    window.pSearch('usersList');
+    window.pUserRefilter();
     window.pClose('mConfirmStopUser');
+    window.pUserFocusListIfLost();
 };
 
 window.pUserRestore = function () {
     if (P_TARGET) { setStatus(P_TARGET, '有効'); window.pToast(P_TARGET.getAttribute('data-f-uid') + ' を有効へ戻しました'); }
-    window.pSearch('usersList');
+    window.pUserRefilter();
     window.pClose('mConfirmRestoreUser');
+    window.pUserFocusListIfLost();
 };
 
 window.pInviteCancel = function () {
@@ -359,8 +383,9 @@ window.pInviteCancel = function () {
         P_TARGET = null;
         window.pToast(mail + ' への招待を取り消しました');
     }
-    window.pSearch('usersList');
+    window.pUserRefilter();
     window.pClose('mConfirmCancelInvite');
+    window.pUserFocusListIfLost();
 };
 
 function until72h() {
@@ -395,7 +420,13 @@ window.pInviteSend = function () {
     if (mail.indexOf('@') < 0) {
         err.textContent = '正しいメールアドレスの形式で入力してください'; err.hidden = false; return;
     }
-    if (window.pRow('usersList', 'mail', mail)) {
+    // 大文字小文字・前後の空白違いは同一人物として扱う(オペレーター管理と同じ是正。
+    // pRow の完全一致だけだと「K.Okada@…」のような表記ゆれの重複招待を見逃す)
+    var mailKey = mail.toLowerCase();
+    var dup = Array.prototype.some.call(document.querySelectorAll('#usersList [data-f-mail]'), function (r) {
+        return (r.getAttribute('data-f-mail') || '').trim().toLowerCase() === mailKey;
+    });
+    if (dup) {
         err.textContent = mail + ' は既に登録または招待済みです'; err.hidden = false; return;
     }
     err.hidden = true;
@@ -408,13 +439,13 @@ window.pInviteSend = function () {
     var uid = 'U-' + (max + 1);
     var now = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
     var cols = list.querySelector('[data-pg]').getAttribute('style');
-    var html = '<div data-f-uid="' + uid + '" data-f-company="' + (comp || '—') + '" data-f-name="'
-        + (name || '—') + '" data-f-mail="' + mail + '" data-f-status="招待中" data-pg="1" style="' + cols + '">'
-        + '<span style="font-weight:500;font-variant-numeric:tabular-nums">' + uid + '</span>'
-        + '<span style="color:var(--a-fg-faint)">' + (comp || '—') + '</span>'
-        + '<span style="color:var(--a-fg-faint)">' + (name || '—') + '</span>'
+    var html = '<div data-f-uid="' + esc(uid) + '" data-f-company="' + esc(comp || '—') + '" data-f-name="'
+        + esc(name || '—') + '" data-f-mail="' + esc(mail) + '" data-f-status="招待中" data-pg="1" style="' + cols + '">'
+        + '<span style="font-weight:500;font-variant-numeric:tabular-nums">' + esc(uid) + '</span>'
+        + '<span style="color:var(--a-fg-faint)">' + esc(comp || '—') + '</span>'
+        + '<span style="color:var(--a-fg-faint)">' + esc(name || '—') + '</span>'
         + '<span style="color:var(--a-fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
-        + 'padding-right:10px">' + mail + '</span>'
+        + 'padding-right:10px">' + esc(mail) + '</span>'
         + '<span><span class="status-badge status-info">招待中</span></span>'
         + '<span style="display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--a-fg-muted);'
         + 'font-variant-numeric:tabular-nums">' + now.getFullYear() + '/' + p(now.getMonth() + 1) + '/'

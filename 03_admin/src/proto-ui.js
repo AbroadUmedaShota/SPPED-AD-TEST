@@ -732,6 +732,10 @@
         var body = rows.map(function (r) {
             return r.map(function (v) {
                 v = (v === undefined || v === null) ? '' : String(v);
+                // 先頭が = + - @ タブの値はExcelが数式として実行し得るため ' を前置して無害化する
+                // (CSVインジェクション対策。監査ログの理由欄や名刺読み取り結果など第三者由来の
+                // 文字列がそのまま列に入る。01_admin_common_ui.md §10)
+                if (/^[=+\-@\t]/.test(v)) { v = "'" + v; }
                 return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
             }).join(',');
         }).join('\r\n');

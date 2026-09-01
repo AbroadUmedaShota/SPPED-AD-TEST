@@ -99,7 +99,7 @@
                   <div style="font-size:12px;font-weight:700;color:var(--a-fg-muted);padding-bottom:8px;border-bottom:1px solid var(--a-border)">パスワード操作</div>
                   <div data-slot="pwBox" style="padding-top:12px;display:flex;flex-direction:column;gap:8px">
                   <button onclick="pOpen('mConfirmResetPwUser')" style="align-self:flex-start;background:var(--a-surface);color:var(--a-fg);border:1px solid var(--a-border-strong);border-radius:6px;padding:8px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">初期化メールを送信</button>
-                  <button data-min-lv="4" onclick="pOpen('mSetPwUser')" style="align-self:flex-start;background:var(--a-surface);color:var(--a-warn-deep);border:1px solid var(--a-warn-border);border-radius:6px;padding:8px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">管理者による直接設定</button>
+                  <button data-min-lv="4" onclick="pUdOpenSetPw()" style="align-self:flex-start;background:var(--a-surface);color:var(--a-warn-deep);border:1px solid var(--a-warn-border);border-radius:6px;padding:8px 16px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit">管理者による直接設定</button>
 
                   </div>
                   <div data-slot="pwNote" hidden style="margin-top:8px;font-size:11.5px;color:var(--a-warn);line-height:1.7"></div>
@@ -204,20 +204,20 @@
   <div class="proto-dialog" style="width:520px">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--a-border)">
       <span style="font-size:15px;font-weight:700">パスワードを直接設定</span>
-      <span role="button" onclick="pClose('mSetPwUser')" tabIndex="0" title="閉じる" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--a-fg-muted);cursor:pointer;border-radius:8px;margin:-6px -10px">×</span>
+      <span role="button" onclick="pUdClosePwModal()" tabIndex="0" title="閉じる" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--a-fg-muted);cursor:pointer;border-radius:8px;margin:-6px -10px">×</span>
     </div>
     <div style="padding:18px 22px;display:flex;flex-direction:column;gap:14px">
       <div style="font-size:13px;color:var(--a-fg-muted);line-height:1.8">U-1052 岡田 健一((株)マーケットビジョン)のパスワードを管理者が設定します。本人が初期化メールを受け取れない場合の代替手段です。</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">新しいパスワード <span style="color:var(--a-danger)">必須</span></span><input id="udPwNew" data-initial-focus type="password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
-        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">確認のため再入力 <span style="color:var(--a-danger)">必須</span></span><input id="udPwConfirm" type="password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
+        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">新しいパスワード <span style="color:var(--a-danger)">必須</span></span><input id="udPwNew" data-initial-focus type="password" autocomplete="new-password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
+        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">確認のため再入力 <span style="color:var(--a-danger)">必須</span></span><input id="udPwConfirm" type="password" autocomplete="new-password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
       </div>
       <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">設定する理由 <span style="color:var(--a-danger)">必須</span></span><select aria-label="よくある設定理由(選ぶと下の欄へ転記)" onchange="if(this.value){pSet('udPwReason',this.value);}this.selectedIndex=0" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:8px 10px;font-size:12.5px;font-family:inherit;color:var(--a-fg-strong)"><option value="">よくある理由から選んで転記(選んだ後も編集できます)</option><option>本人からの電話依頼(初期化メール不達)</option><option>本人からの依頼(パスワード失念)</option></select><textarea id="udPwReason" rows="2" placeholder="例: 本人がメールを受信できないため、電話で本人確認のうえ再設定" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit;line-height:1.7;resize:vertical"></textarea></label>
       <div style="font-size:11.5px;color:var(--a-fg-muted2);line-height:1.7">設定すると k.okada@market-v.co.jp へパスワードを変更した旨の通知メールが送信されます。入力した理由は実行者とあわせて監査ログに記録されます。</div>
     </div>
     <div id="udPwErr" role="alert" hidden style="font-size:12px;color:var(--a-danger);font-weight:700;padding:0 22px 8px"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px;padding:0 22px 18px">
-      <button onclick="pClose('mSetPwUser')" style="background:var(--a-surface);color:var(--a-fg);border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">キャンセル</button>
+      <button onclick="pUdClosePwModal()" style="background:var(--a-surface);color:var(--a-fg);border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">キャンセル</button>
       <button data-requires="udPwReason" onclick="pUdSetPw()" style="background:var(--a-accent-bg);color:var(--a-on-accent);border:none;border-radius:6px;padding:9px 20px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">設定する</button>
     </div>
   </div>
@@ -676,6 +676,32 @@ window.pUdResetPw = function () {
     window.pToast((m ? m[0] : '対象') + ' へパスワード初期化メールを送信しました');
     window.pClose('mConfirmResetPwUser');
 };
+// パスワード直接設定モーダルの開閉。開く時・閉じる時の両方で入力欄をクリアする。
+// クリアしないと、前回開いた際の平文パスワード・理由が残ったまま「設定する」が押せてしまう
+// (data-requires ガードも前回値で充足済みになる。オペレーター管理と同じ是正・2026-09-01 全体レビュー反映)
+function pUdClearPwInputs() {
+    ['udPwNew', 'udPwConfirm'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.value = ''; }
+    });
+    var reason = document.getElementById('udPwReason');
+    // data-requires="udPwReason" のガードは input イベントで同期しているため、
+    // .value 直書きでなく pApplyValue(input イベント発火あり)でクリアする
+    if (reason && window.pApplyValue) { window.pApplyValue(reason, ''); } else if (reason) { reason.value = ''; }
+    var err = document.getElementById('udPwErr');
+    if (err) { err.hidden = true; }
+}
+
+window.pUdOpenSetPw = function () {
+    pUdClearPwInputs();
+    window.pOpen('mSetPwUser');
+};
+
+window.pUdClosePwModal = function () {
+    pUdClearPwInputs();
+    window.pClose('mSetPwUser');
+};
+
 window.pUdSetPw = function () {
     var pw = document.getElementById('udPwNew').value;
     var pw2 = document.getElementById('udPwConfirm').value;
@@ -692,7 +718,7 @@ window.pUdSetPw = function () {
     }
     err.hidden = true;
     window.pToast('パスワードを設定し、本人へ通知しました');
-    window.pClose('mSetPwUser');
+    window.pUdClosePwModal();
 };
 </script>
 

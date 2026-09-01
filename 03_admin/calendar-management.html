@@ -681,10 +681,6 @@ window.calTemplateDl = function () {
     // 取込の列(date/event_type/reason)と違い、出力は営業日も含めた月の全日を書き出す。
     // 由来(source)を分けるのは、休業日が定休日・祝日・個別設定のどれで決まったかが
     // CSVだけでは追えないため
-    function csvCell(v) {
-        var s = String(v == null ? '' : v);
-        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-    }
     window.calCsvExport = function () {
         var y = parseInt(S.ym.slice(0, 4), 10), m = parseInt(S.ym.slice(5, 7), 10);
         var dim = new Date(y, m, 0).getDate();
@@ -699,16 +695,9 @@ window.calTemplateDl = function () {
             var reason = i ? '' : (source === 'PUBLIC_HOLIDAY' ? HOLI[is] : (source === 'REGULAR' ? WD[dow(is)] + '曜の定休日' : ''));
             rows.push([is, WD[dow(is)], status, label, source, reason, i ? (i.memo || '') : '']);
         }
-        var body = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
-        var blob = new Blob(['\uFEFF' + body], { type: 'text/csv;charset=utf-8' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'calendar_' + S.ym + '.csv';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        // 保存は共通の pCsv に寄せる(数式インジェクション無害化込み・01号 §10。
+        // 独自のセル直列化は無害化を持たないため使わない。2026-09-01 全体レビュー反映)
+        window.pCsv('calendar_' + S.ym + '.csv', rows);
         window.pToast(y + '年' + m + '月の営業日区分を書き出しました（監査ログに記録されます）');
     };
 

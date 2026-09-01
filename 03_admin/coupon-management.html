@@ -539,16 +539,13 @@ window.pCouponHistory = function (cid) {
         var rate = document.getElementById('bkRate').value;
         var lim = document.getElementById('bkLimit').value;
         var until = document.getElementById('bkUntil').value;
-        var lines = ['コード,クーポン名,割引率,使用可能回数,使用可能期限'];
+        // 保存は共通の pCsv に寄せる(引用・数式インジェクション無害化込み・01号 §10。
+        // 素の文字列連結だとカンマ入りのクーポン名で列が壊れる。2026-09-01 全体レビュー反映)
+        var rows = [['コード', 'クーポン名', '割引率', '使用可能回数', '使用可能期限']];
         for (var i = 0; i < made.length; i++) {
-            lines.push(made[i][0] + ',' + made[i][1] + ',' + rate + '%,' + lim + ',' + until);
+            rows.push([made[i][0], made[i][1], rate + '%', lim, until]);
         }
-        var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'coupons_bulk.csv';
-        a.click();
-        URL.revokeObjectURL(a.href);
+        window.pCsv('coupons_bulk.csv', rows);
     };
 }());
 </script>

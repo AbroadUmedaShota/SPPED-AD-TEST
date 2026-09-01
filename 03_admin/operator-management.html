@@ -17,6 +17,15 @@
   #operatorsList > div { grid-template-columns: minmax(104px,104fr) minmax(116px,116fr) minmax(190px,190fr) minmax(186px,186fr) minmax(64px,64fr) minmax(80px,80fr) !important; }
   #operatorsList .c-opt { display: none !important; }
 }
+/* 641〜1459px: 招待中・期限切れの操作(再送・キャンセル)だけは隠さない。
+   この行は詳細モーダルを開かないため、c-optごと隠すとこの幅で操作手段が無くなる
+   (2026-09-01 全体レビュー指摘)。640px以下は既存方針どおり隠す(操作はPC幅で行う)。
+   7トラック目は全行・ヘッダーに適用する(招待行だけ7トラックにすると fr の分母が変わり
+   先頭6列の位置が他の行とズレる。通常行では空トラックになるだけ・再検証指摘M-1) */
+@media (max-width: 1459px) and (min-width: 641px) {
+  #operatorsList > div { grid-template-columns: minmax(104px,104fr) minmax(116px,116fr) minmax(190px,190fr) minmax(186px,186fr) minmax(64px,64fr) minmax(80px,80fr) minmax(150px,150fr) !important; }
+  #operatorsList .op-inv-act { display: flex !important; }
+}
 </style>
 <style>
 /* スマホ段(640px以下・2026-08-19)。最低限の閲覧に徹し、識別に必要な列だけ残して
@@ -300,8 +309,8 @@
     <div style="padding:18px 22px;display:flex;flex-direction:column;gap:14px">
       <div style="font-size:13px;color:var(--a-fg-muted);line-height:1.8">OP-0034 田中 大輔のパスワードを管理者が設定します。本人が初期化メールを受け取れない場合の代替手段です。</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">新しいパスワード <span style="color:var(--a-danger)">必須</span></span><input id="opPwNew" data-initial-focus type="password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
-        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">確認のため再入力 <span style="color:var(--a-danger)">必須</span></span><input id="opPwConfirm" type="password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
+        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">新しいパスワード <span style="color:var(--a-danger)">必須</span></span><input id="opPwNew" data-initial-focus type="password" autocomplete="new-password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
+        <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">確認のため再入力 <span style="color:var(--a-danger)">必須</span></span><input id="opPwConfirm" type="password" autocomplete="new-password" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit"></label>
       </div>
       <label style="display:block"><span style="font-size:11.5px;font-weight:700;color:var(--a-fg-muted)">設定する理由 <span style="color:var(--a-danger)">必須</span></span><select aria-label="よくある設定理由(選ぶと下の欄へ転記)" onchange="if(this.value){pSet('opPwReason',this.value);}this.selectedIndex=0" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:8px 10px;font-size:12.5px;font-family:inherit;color:var(--a-fg-strong)"><option value="">よくある理由から選んで転記(選んだ後も編集できます)</option><option>本人からの電話依頼(招待メール不達)</option><option>本人からの依頼(パスワード失念)</option></select><textarea id="opPwReason" rows="2" placeholder="例: 本人がメールを受信できないため、電話で本人確認のうえ再設定" style="margin-top:6px;width:100%;box-sizing:border-box;border:1px solid var(--a-border-strong);border-radius:6px;padding:9px 12px;font-size:13px;font-family:inherit;line-height:1.7;resize:vertical"></textarea></label>
       <div style="font-size:11.5px;color:var(--a-fg-muted2);line-height:1.7">設定すると d.tanaka@officeworks.co.jp へパスワードを変更した旨の通知メールが送信されます。入力した理由は実行者とあわせて監査ログに記録されます。</div>
@@ -385,7 +394,7 @@
 
     // 招待中の行の操作(再送・キャンセル)。未ログインで空いている最終ログイン欄へ入れる
     // (列は増やさない・2026-08-28 レビュー反映)。静的な OP-0075 行と同じマークアップ。
-    // c-opt 扱いのため、補助列が隠れる幅(1459px以下)では操作も一緒に隠れる
+    // c-opt 扱いだが、641〜1459pxでは .op-inv-act の例外CSSで操作だけ残す(640px以下のみ隠れる)
     var OP_INV_ACT = '<span class="c-opt op-inv-act" style="display:flex;gap:6px">'
         + '<button style="background:var(--a-surface);color:var(--a-accent);border:1px solid var(--a-info-border);border-radius:6px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap" onclick="pOpAct(\'mConfirmResendInviteOp\',this)">再送</button>'
         + '<button style="background:var(--a-surface);color:var(--a-danger);border:1px solid var(--a-danger-border);border-radius:6px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap" onclick="pOpAct(\'mConfirmCancelInviteOp\',this)">キャンセル</button></span>';
@@ -669,7 +678,7 @@ window.pOpSetPw = function () {
 <script>
 // 一覧の行から開くオペレーター詳細モーダル(モック)。識別情報だけを対象へ差し替える
 (function () {
-    var OPS = {"OP-0012":{"name":"佐藤 由紀","mail":"y.sato@abroad.example.com","group":"アブロード本体","lv":"Lv3","status":"有効","lang":"日本語・英語"},"OP-0034":{"name":"田中 大輔","mail":"d.tanaka@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv2","status":"有効","lang":"日本語"},"OP-0058":{"name":"王 麗華","mail":"l.wang@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語・中国語簡体字・中国語繁体字"},"OP-0061":{"name":"鈴木 恵","mail":"m.suzuki@datapartners.co.jp","group":"データパートナーズ株式会社","lv":"Lv1","status":"無効","lang":"日本語"},"OP-0075":{"name":"高橋 直樹","mail":"n.takahashi@datapartners.co.jp","group":"データパートナーズ株式会社","lv":"Lv1","status":"期限切れ","lang":"日本語・英語"},"OP-0077":{"name":"山本 彩","mail":"a.yamamoto@abroad.example.com","group":"アブロード本体","lv":"Lv2","status":"有効","lang":"日本語"},"OP-0081":{"name":"陳 志明","mail":"z.chen@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"無効","lang":"日本語・中国語簡体字・中国語繁体字"},"OP-0069":{"name":"中村 悠斗","mail":"y.nakamura@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語"},"OP-0083":{"name":"小林 美咲","mail":"m.kobayashi@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語・英語"},"OP-0086":{"name":"森田 拓海","mail":"t.morita@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語"},"OP-0088":{"name":"佐々木 遥","mail":"h.sasaki@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語"},"OP-0091":{"name":"吉田 健太","mail":"k.yoshida@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語・英語"},"OP-0094":{"name":"林 由香","mail":"y.hayashi@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語"}};
+    var OPS = {"OP-0012":{"name":"佐藤 由紀","mail":"y.sato@abroad.example.com","group":"アブロード本体","lv":"Lv3","status":"有効","lang":"日本語・英語","created":"2026/03/14","lastLogin":"2026/07/31 09:12"},"OP-0034":{"name":"田中 大輔","mail":"d.tanaka@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv2","status":"有効","lang":"日本語","created":"2026/04/02","lastLogin":"2026/07/30 18:45"},"OP-0058":{"name":"王 麗華","mail":"l.wang@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語・中国語簡体字・中国語繁体字","created":"2026/04/21","lastLogin":"2026/07/31 08:58"},"OP-0061":{"name":"鈴木 恵","mail":"m.suzuki@datapartners.co.jp","group":"データパートナーズ株式会社","lv":"Lv1","status":"無効","lang":"日本語","created":"2026/05/12","lastLogin":"2026/06/12 17:20"},"OP-0075":{"name":"高橋 直樹","mail":"n.takahashi@datapartners.co.jp","group":"データパートナーズ株式会社","lv":"Lv1","status":"期限切れ","lang":"日本語・英語","created":"2026/07/21","lastLogin":"—"},"OP-0077":{"name":"山本 彩","mail":"a.yamamoto@abroad.example.com","group":"アブロード本体","lv":"Lv2","status":"有効","lang":"日本語","created":"2026/07/28","lastLogin":"2026/07/31 07:40"},"OP-0081":{"name":"陳 志明","mail":"z.chen@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"無効","lang":"日本語・中国語簡体字・中国語繁体字","created":"2026/02/10","lastLogin":"2026/07/28 18:02"},"OP-0069":{"name":"中村 悠斗","mail":"y.nakamura@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語","created":"2026/07/27","lastLogin":"2026/07/31 09:05"},"OP-0083":{"name":"小林 美咲","mail":"m.kobayashi@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語・英語","created":"2026/07/28","lastLogin":"2026/07/31 08:47"},"OP-0086":{"name":"森田 拓海","mail":"t.morita@abroad.example.com","group":"アブロード本体","lv":"Lv1","status":"有効","lang":"日本語","created":"2026/07/29","lastLogin":"2026/07/30 19:20"},"OP-0088":{"name":"佐々木 遥","mail":"h.sasaki@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語","created":"2026/07/27","lastLogin":"2026/07/31 09:33"},"OP-0091":{"name":"吉田 健太","mail":"k.yoshida@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語・英語","created":"2026/07/28","lastLogin":"2026/07/31 08:15"},"OP-0094":{"name":"林 由香","mail":"y.hayashi@officeworks.co.jp","group":"オフィスワークス株式会社","lv":"Lv1","status":"有効","lang":"日本語","created":"2026/07/29","lastLogin":"2026/07/30 17:58"}};
     var BADGE = { '有効': 'status-active', '無効': 'status-inactive', '招待中': 'status-info', '期限切れ': 'status-expired' };
     // 招待の途中(本登録前)の状態。期限切れは招待中のうち有効期限を過ぎたもので、再送で招待中へ戻る
     function isInviting(status) {
@@ -899,7 +908,7 @@ window.pOpSetPw = function () {
     window.pOpRegisterInvite = function (oid, data) {
         OPS[oid] = {
             name: '—', mail: data.mail, group: data.group, lv: data.lv, status: '招待中',
-            lang: data.lang || '日本語'
+            lang: data.lang || '日本語', created: TODAY.replace(/-/g, '/'), lastLogin: '—'
         };
         INVITE[oid] = { sent: TODAY, exp: '2026-08-03', resends: [], by: currentActor() };
     };
@@ -914,6 +923,12 @@ window.pOpSetPw = function () {
         var b = m.querySelector('[data-slot="opstatus"]');
         if (b) { b.textContent = d.status; b.className = 'status-badge ' + (BADGE[d.status] || 'status-inactive'); }
         fillFields(m, d);
+        // 登録日時・最終ログインは一覧の値と同じものを表示する(固定ダミーのままだと
+        // 一覧とモーダルで値が食い違う。2026-09-01 全体レビュー指摘)
+        var createdEl = m.querySelector('[data-slot="opCreated"]');
+        if (createdEl) { createdEl.textContent = d.created || '—'; }
+        var lastLoginEl = m.querySelector('[data-slot="opLastLogin"]');
+        if (lastLoginEl) { lastLoginEl.textContent = d.lastLogin || '—'; }
         paintPwState(m, d);
         // 簡易集計はテキスト置換(walkSwap)の後に描き直す
         renderPerf(m, oid);
