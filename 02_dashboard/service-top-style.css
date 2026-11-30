@@ -1283,6 +1283,31 @@ button:disabled:hover,
 .toast-notification.toast-error { background-color: var(--color-state-error); color: var(--color-state-on-error); }
 .toast-notification.toast-info { background-color: var(--color-state-info); color: var(--color-state-on-info); }
 
+/* リンク付きのトースト（showToast の options.action を渡したときだけ付く） */
+.toast-notification--with-action {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 2rem);
+    white-space: normal;
+}
+.toast-notification__action {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.toast-notification__action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
 
 /* REDUCED_MOTION_SUPPORT: prefers-reduced-motionへの対応 - ブロックを有効化 */
 @media (prefers-reduced-motion: reduce) {
@@ -2504,22 +2529,1007 @@ n    border-color: var(--color-secondary);
     font-weight: 600;
 }
 
-/* --- Download Options Modal: square cards --- */
-#downloadOptionsModal [data-selection-group="download_type"] .selection-card-label,
-#downloadOptionsModal [data-selection-group="download_period"] .selection-card-label {
-    aspect-ratio: 1 / 1;
-    min-height: auto;
-    position: relative;
+/* --- Download Options Modal --- */
+/* ヘッダー・本文・下部ボタンの 3 段。大きさはどの画面でも同じ（幅 672px・高さ 660px）で、
+   切り替わるのは本文と下部ボタンだけ。画面の高さが足りないときは本文をスクロールし、下部ボタンは常に見える。
+   このブロックの指定はすべて #downloadOptionsModal の中に限る */
+#downloadOptionsModal > .download-modal {
+    display: flex;
+    flex-direction: column;
     width: 100%;
+    max-width: 672px;
+    height: 660px;
+    max-height: calc(100vh - 2rem);
+    overflow: hidden;
+    border-radius: 12px;
+    background-color: var(--color-base-card);
+    color: var(--color-text-main);
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
 }
 
-#downloadOptionsModal .selection-card-label [data-download-status] {
-    position: absolute;
-    bottom: 0.75rem;
-    left: 50%;
-    transform: translateX(-50%);
-    margin-top: 0;
+#downloadOptionsModal .download-modal__header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid #EEEEEE;
+}
+
+#downloadOptionsModal .download-modal__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#downloadOptionsModal .download-modal__title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    outline: none;
+}
+
+#downloadOptionsModal .download-modal__survey {
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--color-text-sub);
+    text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+#downloadOptionsModal .download-modal__back,
+#downloadOptionsModal .download-modal__close {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+    border-radius: 9999px;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .download-modal__back {
+    border: 1px solid #E0E0E0;
+    background-color: #FFFFFF;
+    color: #1A1A1A;
+}
+
+#downloadOptionsModal .download-modal__back[hidden] {
+    display: none;
+}
+
+#downloadOptionsModal .download-modal__back .material-icons {
+    font-size: 20px;
+}
+
+#downloadOptionsModal .download-modal__close {
+    border: 0;
+    background-color: transparent;
+    color: var(--color-text-sub);
+}
+
+#downloadOptionsModal .download-modal__back:hover,
+#downloadOptionsModal .download-modal__close:hover {
+    background-color: #F1F3F5;
+}
+
+#downloadOptionsModal .download-modal__view {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#downloadOptionsModal .download-modal__view[hidden] {
+    display: none;
+}
+
+#downloadOptionsModal .download-modal__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 20px 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+#downloadOptionsModal .download-modal__footer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 16px 24px;
+    border-top: 1px solid #EEEEEE;
+    background-color: var(--color-base-card);
+}
+
+#downloadOptionsModal .download-modal__btn {
+    flex: 0 0 auto;
+    height: 40px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .download-modal__btn--primary {
+    background-color: var(--color-primary);
+    color: #FFFFFF;
+}
+
+#downloadOptionsModal .download-modal__btn--secondary {
+    background-color: var(--color-secondary-container);
+    color: var(--color-on-secondary-container);
+}
+
+#downloadOptionsModal .download-modal__footer [data-zip-action]:disabled {
+    background-color: #E0E0E0;
+    color: #6B6B6B;
+    cursor: not-allowed;
+}
+
+#downloadOptionsModal button:focus-visible,
+#downloadOptionsModal .zip-files:focus-visible,
+#downloadOptionsModal .zip-kind:has(.zip-kind__input:focus-visible) {
+    outline: 2px solid #1A56C4;
+    outline-offset: 2px;
+}
+
+/* A. データ選択 */
+#downloadOptionsModal .download-modal__lead {
+    margin-bottom: 20px;
+}
+
+#downloadOptionsModal .download-modal__hint {
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--color-text-sub);
+}
+
+#downloadOptionsModal [data-selection-group] .selection-card-label {
+    position: relative;
+    width: 100%;
+    min-height: auto;
+    aspect-ratio: 1 / 1;
+    gap: 6px;
+    padding: 12px;
+    color: var(--color-text-main);
+    font: inherit;
+}
+
+/* 「画像データ」は button なので、地の色とホバーの色をカードと同じに指定し直す */
+#downloadOptionsModal [data-selection-group] button.selection-card-label {
+    background-color: var(--color-base-card);
+}
+
+#downloadOptionsModal [data-selection-group] button.selection-card-label:hover {
+    background-color: var(--color-surface-variant);
+}
+
+#downloadOptionsModal [data-selection-group] .selection-card-label > .material-icons {
+    margin-bottom: 0;
+}
+
+#downloadOptionsModal [data-selection-group] .selection-card-text {
+    line-height: 1.4;
+}
+
+/* 利用可否のバッジ。文字の下に普通に並べる（名前が 2 行になっても重ならない） */
+#downloadOptionsModal .download-card__status {
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background-color: #F1F3F5;
+    color: #4A4A4A;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .download-card__status:empty {
+    display: none;
+}
+
+#downloadOptionsModal .download-card__status--available {
+    background-color: #DCFCE7;
+    color: #166534;
+}
+
+#downloadOptionsModal .download-card__status--unavailable {
+    background-color: #FFE4E6;
+    color: #BE123C;
+}
+
+#downloadOptionsModal .download-card__status--creating {
+    background-color: #E0EDFF;
+    color: #1A56C4;
+}
+
+/* 選択中のカードの右上のチェック印と、「画像データ」の右上の「›」 */
+#downloadOptionsModal .download-card__mark,
+#downloadOptionsModal .download-card__next {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+}
+
+#downloadOptionsModal .download-card__mark {
+    display: none;
+    width: 18px;
+    height: 18px;
+    background-color: var(--color-primary);
+}
+
+#downloadOptionsModal .selection-card-label.selected .download-card__mark {
+    display: flex;
+}
+
+#downloadOptionsModal .download-card__mark .material-icons {
+    margin: 0;
+    color: #FFFFFF;
+    font-size: 12px;
+}
+
+#downloadOptionsModal .download-card__next {
+    display: flex;
+    width: 22px;
+    height: 22px;
+    background-color: #F1F3F5;
+}
+
+#downloadOptionsModal .download-card__next .material-icons {
+    margin: 0;
+    color: #1A1A1A;
+    font-size: 18px;
+}
+
+/* B〜F. 画像データのダウンロード */
+#downloadOptionsModal #imageZipBody {
+    display: flex;
+    flex-direction: column;
+}
+
+#downloadOptionsModal .zip-steps {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+}
+
+#downloadOptionsModal .zip-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#downloadOptionsModal .zip-step:not(:last-child) {
+    flex: 1 1 auto;
+}
+
+#downloadOptionsModal .zip-step:not(:last-child)::after {
+    content: '';
+    flex: 1 1 auto;
+    min-width: 12px;
+    height: 2px;
+    margin-left: 2px;
+    border-radius: 1px;
+    background-color: #E0E0E0;
+}
+
+#downloadOptionsModal .zip-step.has-done-line::after {
+    background-color: #4285F4;
+}
+
+#downloadOptionsModal .zip-step__mark {
+    box-sizing: border-box;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid #D0D0D0;
+    border-radius: 9999px;
+    background-color: #F1F3F5;
+    color: #6B6B6B;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#downloadOptionsModal .zip-step__mark .material-icons {
+    color: #FFFFFF;
+    font-size: 14px;
+}
+
+#downloadOptionsModal .zip-step__label {
+    color: #6B6B6B;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-step.is-current .zip-step__mark {
+    border-color: #4285F4;
+    background-color: #E0EDFF;
+    color: #1A56C4;
+}
+
+#downloadOptionsModal .zip-step.is-current .zip-step__label {
+    color: var(--color-text-main);
+    font-weight: 600;
+}
+
+#downloadOptionsModal .zip-step.is-done .zip-step__mark {
+    border-color: #4285F4;
+    background-color: #4285F4;
+}
+
+#downloadOptionsModal .zip-step.is-done .zip-step__label {
+    color: var(--color-text-main);
+}
+
+#downloadOptionsModal .zip-form,
+#downloadOptionsModal .zip-creating {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+#downloadOptionsModal .zip-field {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+#downloadOptionsModal .zip-heading {
+    margin: 0 0 8px;
+    padding: 0;
+    color: var(--color-text-main);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+#downloadOptionsModal .zip-kinds {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+#downloadOptionsModal .zip-kind {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 64px;
+    padding: 0 12px;
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .zip-kind__input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .zip-kind__icon {
+    flex: 0 0 auto;
+    color: #6B6B6B;
+    font-size: 24px;
+}
+
+#downloadOptionsModal .zip-kind__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: #1A1A1A;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+#downloadOptionsModal .zip-kind__box {
+    box-sizing: border-box;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid #8A8A8A;
+    border-radius: 5px;
+    background-color: #FFFFFF;
+}
+
+#downloadOptionsModal .zip-kind__box .material-icons {
+    color: transparent;
+    font-size: 14px;
+}
+
+#downloadOptionsModal .zip-kind.is-selected {
+    border-color: #4285F4;
+    background-color: #F3F8FF;
+}
+
+#downloadOptionsModal .zip-kind.is-selected .zip-kind__icon {
+    color: #4285F4;
+}
+
+#downloadOptionsModal .zip-kind.is-selected .zip-kind__name {
+    font-weight: 600;
+}
+
+#downloadOptionsModal .zip-kind.is-selected .zip-kind__box {
+    border-color: #4285F4;
+    background-color: #4285F4;
+}
+
+#downloadOptionsModal .zip-kind.is-selected .zip-kind__box .material-icons {
+    color: #FFFFFF;
+}
+
+#downloadOptionsModal .zip-switch-row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 48px;
+    padding: 0 12px 0 14px;
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+#downloadOptionsModal .zip-switch {
+    box-sizing: border-box;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 44px;
+    height: 24px;
+    padding: 2px;
+    border: 0;
+    border-radius: 9999px;
+    background-color: #8A8A8A;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .zip-switch[aria-checked="true"] {
+    justify-content: flex-end;
+    background-color: #4285F4;
+}
+
+#downloadOptionsModal .zip-switch__thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background-color: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+#downloadOptionsModal .zip-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    color: var(--color-text-sub);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+#downloadOptionsModal .zip-note .material-icons {
+    flex: 0 0 auto;
+    font-size: 18px;
+}
+
+#downloadOptionsModal .zip-footer__error {
+    flex: 1 1 auto;
+    margin: 0;
+    color: #BE123C;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+#downloadOptionsModal .zip-footer__error[hidden] {
+    display: none;
+}
+
+/* C. 作成中 */
+#downloadOptionsModal .zip-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border: 1px solid #D6E4FF;
+    border-radius: 12px;
+    background-color: #F5F8FE;
+    color: #1A1A1A;
+}
+
+#downloadOptionsModal .zip-progress__head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+#downloadOptionsModal .zip-progress__icon {
+    box-sizing: border-box;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #D6E4FF;
+    border-radius: 9999px;
+    background-color: #FFFFFF;
+    color: #4285F4;
+}
+
+#downloadOptionsModal .zip-progress__text {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+#downloadOptionsModal .zip-progress__title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+#downloadOptionsModal .zip-progress__now {
+    color: #6B6B6B;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+#downloadOptionsModal .zip-progress__pct {
+    flex: 0 0 auto;
+    color: #1A56C4;
+    font-family: 'Inter', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 32px;
+    font-variant-numeric: tabular-nums;
+}
+
+#downloadOptionsModal .zip-progress__bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background-color: #D6E4FF;
+}
+
+#downloadOptionsModal .zip-progress__fill {
+    height: 8px;
+    border-radius: 4px;
+    background-color: #4285F4;
+    transition: width 0.2s linear;
+}
+
+#downloadOptionsModal .zip-progress__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: #6B6B6B;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#downloadOptionsModal .zip-reused {
+    flex: 0 0 auto;
+    margin: 0;
+    color: #1A56C4;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+#downloadOptionsModal .zip-conditions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+    margin: 0;
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+}
+
+#downloadOptionsModal .zip-conditions__item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 14px;
+}
+
+#downloadOptionsModal .zip-conditions__item + .zip-conditions__item {
+    border-left: 1px solid #E0E0E0;
+}
+
+#downloadOptionsModal .zip-conditions dt {
+    color: var(--color-text-sub);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#downloadOptionsModal .zip-conditions dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+/* 長いファイル名は途中を「…」にし、末尾の「_001.zip」は必ず見せる */
+#downloadOptionsModal .zip-ellipsis {
+    display: flex;
+    min-width: 0;
+}
+
+#downloadOptionsModal .zip-ellipsis__head {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-ellipsis__tail {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+/* D〜F. 完了・取得に失敗・削除後。本数が多いときは一覧の中だけを縦にスクロールする */
+#downloadOptionsModal .zip-result {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+#downloadOptionsModal .zip-result__summary {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#downloadOptionsModal .zip-banner {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid #BBF7D0;
+    border-radius: 10px;
+    background-color: #F0FDF4;
+    color: #1A1A1A;
+}
+
+#downloadOptionsModal .zip-banner > .material-icons {
+    flex: 0 0 auto;
+    color: #15803D;
+    font-size: 20px;
+}
+
+#downloadOptionsModal .zip-banner__title {
+    color: #166534;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-banner__divider {
+    flex: 0 0 1px;
+    width: 1px;
+    height: 14px;
+    background-color: #86EFAC;
+}
+
+#downloadOptionsModal .zip-banner__count {
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-banner__date {
+    margin-left: auto;
+    color: #4A4A4A;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-banner--expired {
+    border-color: #FECDD3;
+    background-color: #FFF1F2;
+}
+
+#downloadOptionsModal .zip-banner--expired > .material-icons,
+#downloadOptionsModal .zip-banner--expired .zip-banner__title {
+    color: #BE123C;
+}
+
+#downloadOptionsModal .zip-result__note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+#downloadOptionsModal .zip-result__note > .material-icons {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    color: #6B6B6B;
+    font-size: 16px;
+}
+
+#downloadOptionsModal .zip-result__note p {
+    flex: 1 1 auto;
+    margin: 0;
+    color: #4A4A4A;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+#downloadOptionsModal .zip-link {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: #1A56C4;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    text-decoration: underline;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .zip-files {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 128px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: #B8BEC8 transparent;
+}
+
+#downloadOptionsModal .zip-files--scroll {
+    padding-right: 6px;
+}
+
+#downloadOptionsModal .zip-file {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 9px 12px;
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+    background-color: #FFFFFF;
+}
+
+#downloadOptionsModal .zip-file__icon {
+    flex: 0 0 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background-color: #EEF4FF;
+    color: #4285F4;
+}
+
+#downloadOptionsModal .zip-file__icon .material-icons {
+    font-size: 22px;
+}
+
+#downloadOptionsModal .zip-file__text {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+#downloadOptionsModal .zip-file__name {
+    color: #1A1A1A;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+#downloadOptionsModal .zip-file__meta {
+    color: #6B6B6B;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+#downloadOptionsModal .zip-file.is-failed {
+    border-color: #FDA4AF;
+    background-color: #FFF1F2;
+}
+
+#downloadOptionsModal .zip-file.is-failed .zip-file__icon {
+    background-color: #FFE4E6;
+    color: #BE123C;
+}
+
+#downloadOptionsModal .zip-file.is-failed .zip-file__meta {
+    color: #BE123C;
+}
+
+#downloadOptionsModal .zip-file.is-expired {
+    background-color: #FAFAFA;
+}
+
+#downloadOptionsModal .zip-file.is-expired .zip-file__icon {
+    background-color: #F1F3F5;
+    color: #8A8A8A;
+}
+
+#downloadOptionsModal .zip-file.is-expired .zip-file__name {
+    color: #6B6B6B;
+}
+
+#downloadOptionsModal .zip-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+#downloadOptionsModal .zip-pill .material-icons {
+    font-size: 14px;
+}
+
+#downloadOptionsModal .zip-pill--done {
+    padding-left: 6px;
+    background-color: #DCFCE7;
+    color: #166534;
+}
+
+#downloadOptionsModal .zip-pill--expired {
+    background-color: #F1F3F5;
+    color: #4A4A4A;
+}
+
+#downloadOptionsModal .zip-file__btn {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px 0 10px;
+    border: 1px solid #C9D7F2;
+    border-radius: 6px;
+    background-color: #FFFFFF;
+    color: #1A56C4;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#downloadOptionsModal .zip-file__btn .material-icons {
+    font-size: 18px;
+}
+
+#downloadOptionsModal .zip-file__btn--primary {
+    border-color: #4285F4;
+    background-color: #4285F4;
+    color: #FFFFFF;
+}
+
+#downloadOptionsModal .zip-file__btn:disabled {
+    border-color: #E0E0E0;
+    background-color: #F5F5F5;
+    color: #767676;
+    cursor: not-allowed;
+}
+
+/* 767px 以下（タッチ操作でない端末でウィンドウを狭くした場合）: 画面いっぱいに広げる。
+   3 段の並びは同じで、本文だけをスクロールし、下部ボタンは画面の下に残る */
+@media (max-width: 767px) {
+    #downloadOptionsModal {
+        align-items: stretch;
+        padding: 0;
+    }
+
+    #downloadOptionsModal > .download-modal {
+        max-width: none;
+        height: 100%;
+        max-height: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    #downloadOptionsModal .download-modal__header {
+        padding: 12px 16px;
+    }
+
+    #downloadOptionsModal .download-modal__body {
+        padding: 16px;
+    }
+
+    #downloadOptionsModal .download-modal__footer {
+        flex-wrap: wrap;
+        padding: 12px 16px;
+    }
+
+    #downloadOptionsModal .zip-kinds,
+    #downloadOptionsModal .zip-conditions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #downloadOptionsModal .zip-kind {
+        height: 52px;
+    }
+
+    #downloadOptionsModal .zip-conditions__item + .zip-conditions__item {
+        border-top: 1px solid #E0E0E0;
+        border-left: 0;
+    }
+
+    #downloadOptionsModal .zip-banner,
+    #downloadOptionsModal .zip-file,
+    #downloadOptionsModal .zip-progress__meta {
+        flex-wrap: wrap;
+    }
+
+    #downloadOptionsModal .zip-file__text {
+        flex-basis: calc(100% - 52px);
+    }
+
+    #downloadOptionsModal .zip-file__btn {
+        margin-left: auto;
+    }
 }
 
 /* Styles for Tablet Preview Switcher */
@@ -3907,9 +4917,9 @@ body[data-page-id="survey-list"] #viewModeButtons {
     border-top: 1px solid var(--color-base-border-divider);
 }
 
+/* ダウンロードオプションの区切り線は、モーダル自身の指定（#downloadOptionsModal .download-modal__footer）で引く */
 body[data-page-id="survey-list"] #newSurveyModal form > div:last-child,
-body[data-page-id="survey-list"] #duplicateSurveyModal form > div:last-child,
-body[data-page-id="survey-list"] #downloadOptionsModal form > div:last-child {
+body[data-page-id="survey-list"] #duplicateSurveyModal form > div:last-child {
     border-top: 1px solid var(--color-base-border-divider);
 }
 
@@ -3945,20 +4955,8 @@ body[data-page-id="survey-list"] #surveyUrlInput {
         overflow-y: auto;
     }
 
-    /* ダウンロードオプション: 収まらない分は中をスクロールし、ボタンは下に残す */
-    body[data-page-id="survey-list"] #downloadOptionsModal > .modal-content-transition {
-        max-height: calc(100vh - 2rem);
-        padding-bottom: 0;
-        overflow-y: auto;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal form > div:last-child {
-        position: sticky;
-        bottom: 0;
-        z-index: 3;
-        padding: 1rem 0 1.5rem;
-        background-color: var(--color-base-card);
-    }
+    /* ダウンロードオプションは、モーダル自身が高さを画面内に収め、本文だけをスクロールする
+       （#downloadOptionsModal > .download-modal）。ここでの指定は不要 */
 }
 
 /* --- 1024〜1279px: 表は 6 列のまま、横スクロールを出さない --- */
@@ -4989,20 +5987,6 @@ body[data-page-id="survey-list"] #surveyUrlInput {
         margin-right: -24px;
         padding: 16px 24px 24px;
     }
-
-    /* ダウンロードオプション: 並びは現行のまま。収まらないときはモーダル全体を縦に送る */
-    body[data-page-id="survey-list"] #downloadOptionsModal {
-        align-items: flex-start;
-        overflow-y: auto;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal > .modal-content-transition {
-        margin: auto;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal form > div:last-child {
-        padding-top: 1rem;
-    }
 }
 
 /* --- 767px 以下: スマートフォンのモーダルの並び --- */
@@ -5066,46 +6050,10 @@ body[data-page-id="survey-list"] #surveyUrlInput {
         width: auto;
     }
 
-    /* ダウンロードオプション（タッチ操作でない端末だけで開く）: 画面いっぱいに広げ、画面ごと縦に送る。
-       ボタンは区切り線の下で、画面の下に貼り付ける */
+    /* ダウンロードオプション（タッチ操作でない端末だけで開く）は、モーダル自身の指定で画面いっぱいに広げる
+       （#downloadOptionsModal の @media (max-width: 767px)）。開閉のあいだに背面が透けないよう、地の色だけここで塗る */
     body[data-page-id="survey-list"] #downloadOptionsModal {
-        align-items: stretch;
-        padding: 0;
         background-color: var(--color-base-card);
-        overflow-y: auto;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal > .modal-content-transition {
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        max-width: none;
-        min-height: 100%;
-        padding: 16px 16px 0;
-        border-radius: 0;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal > .modal-content-transition > * {
-        flex: 0 0 auto;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal > .modal-content-transition > form {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal form > div:last-child {
-        position: sticky;
-        bottom: 0;
-        z-index: 3;
-        margin: auto -16px 0;
-        padding: 16px;
-        background-color: var(--color-base-card);
-    }
-
-    body[data-page-id="survey-list"] #downloadOptionsModal form > :nth-last-child(2) {
-        margin-bottom: 32px;
     }
 }
 

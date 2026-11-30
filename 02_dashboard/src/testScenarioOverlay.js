@@ -1,7 +1,40 @@
 /**
  * テストシナリオ案内用オーバーレイ
  * 現在の表示コンテキスト（グループ/プラン）に応じた検証ポイントを提示します。
+ * アンケート一覧では、画像データの ZIP の状態（取得に失敗・削除後・本数が多い場合）を再現する切り替えも置く。
  */
+import {
+    ZIP_MOCK_SCENARIO_OPTIONS,
+    getImageZipMockScenario,
+    setImageZipMockScenario
+} from './services/imageZipService.js';
+
+function createImageZipScenarioSwitch(container) {
+    if (document.body.dataset.pageId !== 'survey-list') return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'mt-3 pt-3 border-t border-white/10';
+
+    const label = document.createElement('label');
+    label.htmlFor = 'imageZipScenarioSelect';
+    label.className = 'block text-[10px] font-bold text-white/70 mb-1';
+    label.textContent = '画像データZIPの再現';
+
+    const select = document.createElement('select');
+    select.id = 'imageZipScenarioSelect';
+    select.className = 'w-full rounded-md bg-slate-800 text-white text-[11px] border border-white/20 py-1 pl-2';
+    ZIP_MOCK_SCENARIO_OPTIONS.forEach(({ value, label: text }) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        select.appendChild(option);
+    });
+    select.value = getImageZipMockScenario();
+    select.addEventListener('change', () => setImageZipMockScenario(select.value));
+
+    wrapper.append(label, select);
+    container.firstElementChild.appendChild(wrapper);
+}
 
 function createTestScenarioOverlay() {
     const container = document.createElement('div');
@@ -33,7 +66,9 @@ function createTestScenarioOverlay() {
     document.body.appendChild(container);
     
     document.getElementById('close-test-overlay').onclick = () => container.classList.add('translate-y-20', 'opacity-0');
-    
+
+    createImageZipScenarioSwitch(container);
+
     // 更新ロジック
     const update = () => {
         const groupId = localStorage.getItem('dashboard.selectedGroupId') || 'personal';

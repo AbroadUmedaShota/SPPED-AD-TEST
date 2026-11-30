@@ -1,6 +1,7 @@
 // --- Global Utility Functions for Scroll Lock ---
 let scrollPosition = 0; // Stores scroll position for `lockScroll`/`unlockScroll`
 let activeUIsCount = 0; // Tracks number of active UI overlays (modals, mobile sidebar)
+let toastSequence = 0; // Identifies the latest toast so that older timers do not hide it
 
 const DEFAULT_DASHBOARD_ROOT = './';
 const DEFAULT_DATA_ROOT = './data';
@@ -157,8 +158,10 @@ export function unlockScroll() {
  * @param {string} message The message to display.
  * @param {'success' | 'error' | 'info'} type The type of toast (for styling).
  * @param {number} duration How long the toast should be visible in milliseconds.
+ * @param {{action?: {label: string, onClick: Function}}} [options] `action` を渡すと、文の後ろにリンクを 1 つ載せる。
+ *   リンクを押すとトーストを閉じて `onClick` を呼ぶ。渡さなければ、これまでどおり文だけを出す。
  */
-export function showToast(message, type = 'info', duration = 3000) {
+export function showToast(message, type = 'info', duration = 3000, options = {}) {
     let toast = document.getElementById('toastNotification');
     if (!toast) {
         toast = document.createElement('div');
@@ -185,15 +188,40 @@ export function showToast(message, type = 'info', duration = 3000) {
             break;
     }
 
-    toast.innerHTML = `${message}`;
-    toast.className = `toast-notification show ${bgColorClass} text-white`;
-
-    setTimeout(() => {
+    // あとから出したトーストが、前のトーストの消えるタイマーで早く消えないように、最後の 1 件だけを消す
+    toastSequence += 1;
+    const sequence = toastSequence;
+    const hide = () => {
+        if (sequence !== toastSequence) return;
         toast.classList.remove('show');
         setTimeout(() => {
+            if (sequence !== toastSequence) return;
             toast.className = 'toast-notification'; // Reset classes after transition
         }, 300); // Match CSS transition duration
-    }, duration);
+    };
+
+    const action = options?.action;
+    if (action && action.label) {
+        toast.textContent = '';
+        const text = document.createElement('span');
+        text.textContent = message;
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'toast-notification__action';
+        link.textContent = action.label;
+        link.addEventListener('click', () => {
+            hide();
+            if (typeof action.onClick === 'function') action.onClick();
+        });
+        toast.append(text, link);
+        toast.setAttribute('role', 'status');
+    } else {
+        toast.innerHTML = `${message}`;
+        toast.removeAttribute('role');
+    }
+    toast.className = `toast-notification show ${bgColorClass} text-white${action && action.label ? ' toast-notification--with-action' : ''}`;
+
+    setTimeout(hide, duration);
 }
 
 /**

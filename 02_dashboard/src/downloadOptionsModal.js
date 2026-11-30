@@ -1,12 +1,46 @@
 import { handleOpenModal, closeModal } from './modalHandler.js';
 import { resolveDashboardAssetPath, showToast } from './utils.js';
 import { deriveSurveyLifecycleMeta, USER_STATUSES } from './services/statusService.js';
+import {
+    ZIP_JOB_STATUSES,
+    createDefaultImageZipConditions,
+    downloadImageZipFile,
+    getImageZipJob,
+    recreateFailedImageZipFiles,
+    recreateImageZip,
+    requestImageZip,
+    subscribeImageZip
+} from './services/imageZipService.js';
+import {
+    IMAGE_ZIP_VIEWS,
+    hasSelectedKind,
+    renderImageZipView,
+    syncImageZipForm,
+    updateImageZipProgress
+} from './ui/imageZipView.js';
 
 const DEFAULT_START_TIME = '00:00';
 const DEFAULT_END_TIME = '24:00';
 
+const MODAL_ID = 'downloadOptionsModal';
+const VIEW_SELECT = 'select';
+const VIEW_ZIP = 'zip';
+const TITLE_SELECT = 'ダウンロードオプション';
+const TITLE_ZIP = '画像データのダウンロード';
+const ZIP_COMPLETED_TOAST_MS = 8000;
+
 let currentSurvey = null;
 let currentOptionStates = null;
+
+// 画像データの画面の状態。ZIP の依頼そのものは services/imageZipService.js が持つ
+let currentView = VIEW_SELECT;
+let zipFormRequested = false; // 「条件を変更」で条件を選ぶ画面を出しているあいだ true
+let zipForm = createZipFormState(null);
+let zipReused = false; // 同じ条件の依頼を再利用して表示しているあいだ true
+let imageUnavailableNoticeVisible = false;
+
+/** 完了のお知らせからモーダルを開き直すために、依頼したアンケートを覚えておく */
+const requestedSurveys = new Map();
 
 let currentSurveyPeriod = {
     startDate: '',
@@ -129,11 +163,60 @@ function applyStatusBadge(modal, optionKey, optionState) {
     if (!badge) return;
 
     badge.textContent = optionState.isAvailable ? '利用可能' : '利用不可';
-    badge.className = `text-xs mt-2 px-2 py-0.5 rounded-full ${optionState.isAvailable ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-700'}`;
+    badge.className = `download-card__status ${optionState.isAvailable ? 'download-card__status--available' : 'download-card__status--unavailable'}`;
     if (!optionState.isAvailable && optionState.reason) {
         badge.setAttribute('title', optionState.reason);
     } else {
         badge.removeAttribute('title');
+    }
+}
+
+function resolveSurveyName(survey) {
+    const name = survey?.name;
+    if (name && typeof name === 'object') {
+        const lang = typeof window.getCurrentLanguage === 'function' ? window.getCurrentLanguage() : 'ja';
+        return name[lang] || name.ja || '';
+    }
+    return name || '';
+}
+
+function getSurveyInfo(survey) {
+    return {
+        surveyId: survey?.id ? String(survey.id) : '',
+        surveyName: resolveSurveyName(survey),
+        imageCount: safeNumber(survey?.bizcardRequest)
+    };
+}
+
+function createZipFormState(job) {
+    const conditions = job?.conditions || createDefaultImageZipConditions();
+    return {
+        kinds: { ...conditions.kinds },
+        includeTest: Boolean(conditions.includeTest)
+    };
+}
+
+function getCurrentZipJob() {
+    if (!currentSurvey) return null;
+    return getImageZipJob(getSurveyInfo(currentSurvey));
+}
+
+/**
+ * 「画像データ」のカードのバッジ。依頼がなければ利用可否、作成中・完了後はその状態を出す。
+ */
+function applyImageStatusBadge(modal, optionState) {
+    applyStatusBadge(modal, 'image', optionState);
+    // 利用不可でもボタンは押せるままにする（押すと理由を出す）。状態はバッジの文言（aria-describedby）で伝える
+    const badge = modal.querySelector('[data-download-status="image"]');
+    if (!badge || !optionState.isAvailable) return;
+
+    const job = getCurrentZipJob();
+    if (job?.status === ZIP_JOB_STATUSES.CREATING) {
+        badge.textContent = 'ZIP作成中';
+        badge.className = 'download-card__status download-card__status--creating';
+    } else if (job?.status === ZIP_JOB_STATUSES.READY) {
+        badge.textContent = 'ZIP作成済み';
+        badge.className = 'download-card__status download-card__status--available';
     }
 }
 
@@ -157,7 +240,12 @@ function updateDownloadButtonState(modal) {
 
     const typeMessageEl = modal.querySelector('#downloadOptionsTypeMessage');
     if (typeMessageEl) {
-        const message = selectedState && !selectedState.isAvailable ? selectedState.reason : '';
+        const imageState = currentOptionStates?.image;
+        let message = selectedState && !selectedState.isAvailable ? selectedState.reason : '';
+        if (imageUnavailableNoticeVisible && imageState && !imageState.isAvailable) {
+            // 「画像データ」を押したが利用できないときは、その理由を出す
+            message = imageState.reason || '現在ダウンロードできません。';
+        }
         typeMessageEl.textContent = message || '';
         typeMessageEl.classList.toggle('hidden', !message);
     }
@@ -178,7 +266,7 @@ function renderDownloadOptionsModal() {
         applyStatusBadge(modal, 'answer', unavailableState);
         applyStatusBadge(modal, 'business_card_answer', unavailableState);
         applyStatusBadge(modal, 'business_card', unavailableState);
-        applyStatusBadge(modal, 'image', unavailableState);
+        applyImageStatusBadge(modal, unavailableState);
         currentOptionStates = {
             answer: unavailableState,
             business_card_answer: unavailableState,
@@ -209,7 +297,7 @@ function renderDownloadOptionsModal() {
     applyStatusBadge(modal, 'answer', optionStates.answer);
     applyStatusBadge(modal, 'business_card_answer', optionStates.business_card_answer);
     applyStatusBadge(modal, 'business_card', optionStates.business_card);
-    applyStatusBadge(modal, 'image', optionStates.image);
+    applyImageStatusBadge(modal, optionStates.image);
 
     updateDownloadButtonState(modal);
 }
@@ -246,6 +334,7 @@ function initializeDownloadOptionsModal() {
     const downloadForm = modal.querySelector('form');
     if (downloadForm && !alreadyBound) {
         downloadForm.addEventListener('change', (event) => {
+            imageUnavailableNoticeVisible = false;
             handleDownloadFormChange(event);
             renderDownloadOptionsModal();
         });
@@ -286,8 +375,292 @@ function initializeDownloadOptionsModal() {
         cancelBtn.addEventListener('click', () => closeModal('downloadOptionsModal'));
     }
 
+    if (!alreadyBound) {
+        bindImageZipEvents(modal);
+    }
+
     modal.dataset.bound = 'true';
 }
+
+// --- 画像データのダウンロード（モーダルの中で画面を切り替える） ---
+
+function getZipElements(modal) {
+    return {
+        bodyEl: modal.querySelector('#imageZipBody'),
+        footerEl: modal.querySelector('#imageZipFooter')
+    };
+}
+
+function announce(modal, message) {
+    const region = modal.querySelector('#imageZipLiveRegion');
+    if (region) region.textContent = message;
+}
+
+function resolveZipView(job) {
+    if (zipFormRequested || !job) return IMAGE_ZIP_VIEWS.FORM;
+    if (job.status === ZIP_JOB_STATUSES.CREATING) return IMAGE_ZIP_VIEWS.CREATING;
+    if (job.status === ZIP_JOB_STATUSES.READY) return IMAGE_ZIP_VIEWS.READY;
+    if (job.status === ZIP_JOB_STATUSES.EXPIRED) return IMAGE_ZIP_VIEWS.EXPIRED;
+    return IMAGE_ZIP_VIEWS.FORM;
+}
+
+function updateModalHeader(modal) {
+    const isZip = currentView === VIEW_ZIP;
+    const titleEl = modal.querySelector('#downloadOptionsModalTitle');
+    if (titleEl) titleEl.textContent = isZip ? TITLE_ZIP : TITLE_SELECT;
+
+    const backBtn = modal.querySelector('#downloadZipBackBtn');
+    if (backBtn) backBtn.hidden = !isZip;
+
+    const surveyLabelEl = modal.querySelector('#downloadOptionsSurveyLabel');
+    if (surveyLabelEl) {
+        const info = getSurveyInfo(currentSurvey);
+        const label = [info.surveyId, info.surveyName].filter(Boolean).join('｜');
+        surveyLabelEl.textContent = label;
+        surveyLabelEl.title = label;
+        surveyLabelEl.hidden = !label;
+    }
+}
+
+/**
+ * モーダルの中の画面を切り替える。大きさは変えず、本文と下部ボタンだけを入れ替える。
+ * @param {HTMLElement} modal
+ * @param {'select' | 'zip'} view
+ * @param {{focus?: boolean}} [options]
+ */
+function setModalView(modal, view, { focus = true } = {}) {
+    currentView = view;
+    const content = modal.querySelector('.download-modal');
+    if (content) content.dataset.view = view;
+    modal.querySelectorAll('[data-download-view]').forEach((element) => {
+        element.hidden = element.dataset.downloadView !== view;
+    });
+    updateModalHeader(modal);
+
+    if (view === VIEW_ZIP) {
+        renderZipView(modal);
+    } else {
+        renderDownloadOptionsModal();
+    }
+
+    if (focus) {
+        const target = view === VIEW_ZIP
+            ? modal.querySelector('#downloadOptionsModalTitle')
+            : modal.querySelector('#downloadImageZipBtn');
+        target?.focus();
+    }
+}
+
+/**
+ * 画像データの画面を描き直す。描き直しでフォーカスが外れたときは、同じ役割の要素へ戻す。
+ */
+function renderZipView(modal) {
+    const elements = getZipElements(modal);
+    if (!elements.bodyEl || !elements.footerEl) return;
+
+    const zipSection = modal.querySelector('[data-download-view="zip"]');
+    const active = document.activeElement;
+    const hadFocus = Boolean(zipSection && active && zipSection.contains(active));
+    const focusKey = hadFocus ? active.dataset?.focusKey : '';
+
+    // 描き直すと一覧のスクロール位置が先頭に戻るので、覚えておいて戻す
+    const listScrollTop = elements.bodyEl.querySelector('.zip-files')?.scrollTop ?? 0;
+
+    const job = getCurrentZipJob();
+    const view = resolveZipView(job);
+    renderImageZipView(elements, { view, form: zipForm, job, reused: zipReused });
+
+    const list = elements.bodyEl.querySelector('.zip-files');
+    if (list && listScrollTop > 0) list.scrollTop = listScrollTop;
+
+    if (hadFocus) {
+        const next = focusKey ? zipSection.querySelector(`[data-focus-key="${focusKey}"]:not([disabled])`) : null;
+        (next || modal.querySelector('#downloadOptionsModalTitle'))?.focus({ preventScroll: Boolean(next) });
+        if (list && listScrollTop > 0) list.scrollTop = listScrollTop;
+    }
+}
+
+function readPeriodCondition() {
+    const isCustom = Boolean(document.getElementById('period_custom')?.checked);
+    if (!isCustom) return { type: 'all' };
+    const valueOf = (id) => document.getElementById(id)?.value?.trim() || '';
+    return {
+        type: 'custom',
+        startDate: valueOf('download_start_date'),
+        startTime: valueOf('download_start_time'),
+        endDate: valueOf('download_end_date'),
+        endTime: valueOf('download_end_time')
+    };
+}
+
+function openZipView(modal, { focus = true } = {}) {
+    const job = getCurrentZipJob();
+    zipFormRequested = false;
+    zipReused = false;
+    zipForm = createZipFormState(job);
+    setModalView(modal, VIEW_ZIP, { focus });
+}
+
+function handleImageCardClick(modal) {
+    const imageState = currentOptionStates?.image;
+    if (!currentSurvey || !imageState?.isAvailable) {
+        // 利用できないときは次の画面へ進まず、理由を出す
+        imageUnavailableNoticeVisible = true;
+        updateDownloadButtonState(modal);
+        return;
+    }
+    imageUnavailableNoticeVisible = false;
+    openZipView(modal);
+}
+
+function handleCreateZip(modal) {
+    if (!currentSurvey || !hasSelectedKind(zipForm)) return;
+    const info = getSurveyInfo(currentSurvey);
+    const conditions = {
+        period: readPeriodCondition(),
+        kinds: { ...zipForm.kinds },
+        includeTest: zipForm.includeTest
+    };
+    requestedSurveys.set(info.surveyId, currentSurvey);
+    zipFormRequested = false;
+    zipReused = false;
+    const { reused } = requestImageZip(info, conditions);
+    zipReused = reused;
+    renderZipView(modal);
+    announce(modal, reused
+        ? '同じ条件の依頼があるため、その状態を表示しています。'
+        : 'ZIPの作成を受け付けました。');
+}
+
+async function handleZipAction(modal, action, trigger) {
+    const surveyId = currentSurvey?.id ? String(currentSurvey.id) : '';
+    switch (action) {
+        case 'cancel':
+            setModalView(modal, VIEW_SELECT);
+            break;
+        case 'close':
+            closeModal(MODAL_ID);
+            break;
+        case 'create':
+            handleCreateZip(modal);
+            break;
+        case 'toggle-test':
+            zipForm.includeTest = !zipForm.includeTest;
+            syncImageZipForm(getZipElements(modal), zipForm);
+            break;
+        case 'edit-conditions':
+            zipFormRequested = true;
+            zipReused = false;
+            renderZipView(modal);
+            modal.querySelector('#downloadOptionsModalTitle')?.focus();
+            break;
+        case 'download': {
+            if (!surveyId) break;
+            const result = await downloadImageZipFile(surveyId, Number(trigger.dataset.fileNo));
+            if (result.ok) {
+                announce(modal, 'ZIPを取得しました。');
+            } else if (result.reason === 'failed') {
+                announce(modal, '取得に失敗しました。再作成してください。');
+            }
+            break;
+        }
+        case 'recreate':
+            if (!surveyId) break;
+            zipReused = false;
+            requestedSurveys.set(surveyId, currentSurvey);
+            recreateFailedImageZipFiles(surveyId);
+            announce(modal, '失敗したZIPの再作成を受け付けました。');
+            break;
+        case 'recreate-all':
+            if (!surveyId) break;
+            zipReused = false;
+            zipFormRequested = false;
+            requestedSurveys.set(surveyId, currentSurvey);
+            recreateImageZip(surveyId);
+            announce(modal, 'ZIPの作成を受け付けました。');
+            break;
+        default:
+            break;
+    }
+}
+
+function bindImageZipEvents(modal) {
+    const imageButton = modal.querySelector('#downloadImageZipBtn');
+    if (imageButton) {
+        imageButton.addEventListener('click', () => handleImageCardClick(modal));
+    }
+
+    const backBtn = modal.querySelector('#downloadZipBackBtn');
+    if (backBtn) {
+        backBtn.addEventListener('click', () => setModalView(modal, VIEW_SELECT));
+    }
+
+    const zipSection = modal.querySelector('[data-download-view="zip"]');
+    if (!zipSection) return;
+
+    // 進み具合のバーなど、画面の中の部品のアニメーション終了を外へ伝えない。
+    // closeModal は最初に届いた transitionend 1 回でモーダルを取り除くかを決めるため、
+    // 作成中に閉じるとバーの分が先に届き、閉じたモーダルが DOM に残ってしまう
+    zipSection.addEventListener('transitionend', (event) => event.stopPropagation());
+
+    zipSection.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-zip-action]');
+        if (!trigger || trigger.disabled || !zipSection.contains(trigger)) return;
+        handleZipAction(modal, trigger.dataset.zipAction, trigger);
+    });
+
+    zipSection.addEventListener('change', (event) => {
+        const input = event.target;
+        if (!input.classList?.contains('zip-kind__input')) return;
+        zipForm.kinds[input.value] = input.checked;
+        syncImageZipForm(getZipElements(modal), zipForm);
+    });
+}
+
+function notifyZipCompleted(surveyId) {
+    const survey = requestedSurveys.get(surveyId);
+    showToast(`画像データのZIP作成が完了しました（${surveyId}）`, 'success', ZIP_COMPLETED_TOAST_MS, {
+        action: {
+            label: '結果を見る',
+            onClick: () => {
+                if (survey) openDownloadModal(survey, { view: 'imageZip' });
+            }
+        }
+    });
+}
+
+// ZIP の状態の変化を受け取る。モーダルを閉じていても（DOM がなくても）完了は知らせる
+subscribeImageZip((event) => {
+    const modal = document.getElementById(MODAL_ID);
+    const isShowingSurvey = Boolean(
+        modal
+        && modal.dataset.state === 'open'
+        && currentSurvey
+        && String(currentSurvey.id) === event.surveyId
+    );
+    const isShowingZip = isShowingSurvey && currentView === VIEW_ZIP;
+
+    if (isShowingZip && event.type === 'progress') {
+        // 進み具合は、出ている数字とバーだけを書き換える（条件を選んでいる最中は何もしない）
+        if (!zipFormRequested && !updateImageZipProgress(getZipElements(modal).bodyEl, event.job)) {
+            renderZipView(modal);
+        }
+    } else if (isShowingZip) {
+        // 「再利用した」の案内は、再利用して開いたその状態のあいだだけ出す
+        if (event.type === 'completed' || event.type === 'expired') zipReused = false;
+        renderZipView(modal);
+        if (event.type === 'completed') announce(modal, 'ZIPの作成が完了しました。');
+        if (event.type === 'expired') announce(modal, 'ZIPは削除されました。');
+    } else if (isShowingSurvey && event.type !== 'progress') {
+        renderDownloadOptionsModal();
+    }
+
+    // 結果の画面をいま見ている場合は、画面の切り替わりで分かるのでお知らせは出さない
+    const isWatchingResult = isShowingZip && !zipFormRequested;
+    if (event.type === 'completed' && !isWatchingResult) {
+        notifyZipCompleted(event.surveyId);
+    }
+});
 
 function handleDownloadFormChange(event) {
     const periodCustomRadio = document.getElementById('period_custom');
@@ -357,11 +730,28 @@ function initializeDatepickers() {
 /**
  * Opens the download options modal and renders availability/reasons based on survey data.
  * @param {object | null} survey Survey object.
+ * @param {{view?: 'imageZip'}} [options] `view: 'imageZip'` を渡すと、画像データの画面で開く。
  */
-export async function openDownloadModal(survey) {
-    await handleOpenModal('downloadOptionsModal', resolveDashboardAssetPath('modals/downloadOptionsModal.html'));
+export async function openDownloadModal(survey, options = {}) {
+    // すでに開いているとき（完了のお知らせの「結果を見る」など）は開き直さない。
+    // 開く処理を重ねると、背面のスクロール停止が 1 回分残るため
+    const existingModal = document.getElementById(MODAL_ID);
+    const isAlreadyOpen = existingModal?.dataset.state === 'open';
+    if (existingModal && !isAlreadyOpen) {
+        // 閉じる途中（または閉じたまま残った）モーダルは使い回さない。使い回すと、閉じるときに仕掛けた
+        // 「消えるアニメーションのあとで取り除く」処理が、開き直したモーダルを取り除いてしまう
+        existingModal.remove();
+    }
+    if (!isAlreadyOpen) {
+        await handleOpenModal('downloadOptionsModal', resolveDashboardAssetPath('modals/downloadOptionsModal.html'));
+    }
 
     currentSurvey = survey || null;
+    currentView = VIEW_SELECT;
+    zipFormRequested = false;
+    zipReused = false;
+    zipForm = createZipFormState(null);
+    imageUnavailableNoticeVisible = false;
 
     // Set checked states before initializing
     const periodAllRadio = document.getElementById('period_all');
@@ -384,5 +774,12 @@ export async function openDownloadModal(survey) {
 
     // Initialize all modal components, including selection cards and datepickers
     initializeDownloadOptionsModal();
-    renderDownloadOptionsModal();
+
+    const modal = document.getElementById(MODAL_ID);
+    if (!modal) return;
+    setModalView(modal, VIEW_SELECT, { focus: false });
+
+    if (options.view === 'imageZip' && currentOptionStates?.image?.isAvailable) {
+        openZipView(modal);
+    }
 }

@@ -904,7 +904,13 @@ test.describe('1023px 以下・タッチ操作でない端末（パソコンの�
     await expect(page.locator('#downloadSubmitBtn')).toBeInViewport();
     const buttons = download.locator('form > div:last-child');
     await expect(buttons).toHaveCSS('border-top-width', '1px');
-    await expect(buttons).toHaveCSS('position', 'sticky');
+    // ヘッダー・本文・下部ボタンの 3 段構成（SPDAD2026-209）。下部ボタンは本文の外にあり、
+    // sticky を使わずに画面の下端に残る
+    await expect.poll(async () => {
+      const box = await buttons.boundingBox();
+      const viewport = page.viewportSize();
+      return box && viewport ? Math.round(box.y + box.height) - viewport.height : null;
+    }).toBe(0);
     const overflow = await download.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, 'ダウンロードオプションの横スクロール').toBeLessThanOrEqual(0);
     await press(page.locator('#cancelDownloadBtn'));
