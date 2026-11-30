@@ -3317,14 +3317,6 @@ n    border-color: var(--color-secondary);
     cursor: pointer;
 }
 
-/* 一覧の上の「全件ダウンロード」。行の「ダウンロード」と右端をそろえ、一覧と一緒にはスクロールしない */
-#downloadOptionsModal .zip-result__toolbar {
-    flex: 0 0 auto;
-    display: flex;
-    justify-content: flex-end;
-    padding-right: 13px;
-}
-
 #downloadOptionsModal .zip-files {
     flex: 1 1 auto;
     display: flex;

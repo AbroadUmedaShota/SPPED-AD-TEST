@@ -155,15 +155,15 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await expect(body.getByText('ZIP 全 3 本')).toBeVisible();
     await expect(body.getByText(/^作成日時 \d{4}\/\d{1,2}\/\d{1,2} \d{1,2}:\d{2}$/)).toBeVisible();
     await expect(body.getByText('ZIPは作成から24時間後に自動で削除されます。')).toBeVisible();
-    await expect(body.locator('.zip-file')).toHaveCount(3);
+    await expect(body.locator('.zip-file[data-file-no]')).toHaveCount(3);
     await expect(page.locator('#imageZipFooter').getByRole('button')).toHaveText(['閉じる']);
 
     // 行の「ダウンロード」でその行が取得済みになる。ボタンは残る
-    const firstRow = body.locator('.zip-file').first();
+    const firstRow = body.locator('.zip-file[data-file-no]').first();
     await firstRow.getByRole('button').click();
     await expect(firstRow.getByText('取得済み')).toBeVisible();
     await expect(firstRow.getByRole('button')).toContainText('ダウンロード');
-    await expect(body.locator('.zip-file').nth(1).getByText('取得済み')).toHaveCount(0);
+    await expect(body.locator('.zip-file[data-file-no]').nth(1).getByText('取得済み')).toHaveCount(0);
 
     // 受入2: ←でデータ選択に戻る。依頼の状態は保たれ、バッジは「ZIP作成済み」
     await page.locator('#downloadZipBackBtn').click();
@@ -172,7 +172,7 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await expect(modal.locator('[data-download-status="image"]')).toHaveText('ZIP作成済み');
     await page.locator('#downloadImageZipBtn').click();
     await expect(body).toHaveAttribute('data-zip-view', 'ready');
-    await expect(body.locator('.zip-file').first().getByText('取得済み')).toBeVisible();
+    await expect(body.locator('.zip-file[data-file-no]').first().getByText('取得済み')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -220,7 +220,7 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
 
     const body = page.locator('#imageZipBody');
     await expect(body.getByText('ZIP 全 12 本')).toBeVisible();
-    const rows = body.locator('.zip-file');
+    const rows = body.locator('.zip-file[data-file-no]');
     await expect(rows).toHaveCount(12);
     const names = await rows.locator('.zip-file__name').evaluateAll((elements) => elements.map((element) => element.getAttribute('title')));
     expect(names).toEqual(Array.from({ length: 12 }, (_, index) => `${SAMPLE_ID}_${SAMPLE_NAME}_${String(index + 1).padStart(3, '0')}.zip`));
@@ -272,7 +272,7 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await createZipAndWait(page);
 
     const body = page.locator('#imageZipBody');
-    const rows = body.locator('.zip-file');
+    const rows = body.locator('.zip-file[data-file-no]');
     await rows.nth(0).getByRole('button').click();
     await expect(rows.nth(0).getByText('取得済み')).toBeVisible();
     await rows.nth(1).getByRole('button').click();
@@ -312,22 +312,30 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     expect(errors).toEqual([]);
   });
 
-  test('一覧の上の「全件ダウンロード」で、取得に失敗していない ZIP をまとめて取得できる', async ({ page }) => {
+  test('一覧の先頭の「全件ダウンロード」の行で、取得に失敗していない ZIP をまとめて取得できる', async ({ page }) => {
     const errors = collectErrors(page);
     await openDownloadModal(page, { scenario: 'failed' });
     await goToZipForm(page);
     await createZipAndWait(page);
 
     const body = page.locator('#imageZipBody');
-    const rows = body.locator('.zip-file');
+    const rows = body.locator('.zip-file[data-file-no]');
     const downloadAll = body.getByRole('button', { name: '全件ダウンロード' });
 
-    // 行の「ダウンロード」より上にあり、一覧の外（スクロールしない位置）にある
-    const allBox = await downloadAll.boundingBox();
+    // 一覧の先頭の行で、ZIP の行と同じ見た目（同じ幅・同じ高さ、ボタンの右端も同じ）
+    const allRow = body.locator('.zip-files > li').first();
+    await expect(allRow).toHaveClass(/zip-file--all/);
+    await expect(allRow.locator('.zip-file__name')).toHaveText('全件ダウンロード');
+    await expect(allRow.locator('.zip-file__meta')).toHaveText('全 3 本・合計 358.0 MiB');
+    const allRowBox = await allRow.boundingBox();
     const firstRowBox = await rows.first().boundingBox();
-    if (!allBox || !firstRowBox) throw new Error('全件ダウンロードのボタンが見つかりません');
-    expect(allBox.y + allBox.height).toBeLessThanOrEqual(firstRowBox.y);
-    expect(await downloadAll.evaluate((element) => Boolean(element.closest('.zip-files')))).toBe(false);
+    const allBox = await downloadAll.boundingBox();
+    const firstButtonBox = await rows.first().getByRole('button').boundingBox();
+    if (!allRowBox || !firstRowBox || !allBox || !firstButtonBox) throw new Error('全件ダウンロードの行が見つかりません');
+    expect(allRowBox.y + allRowBox.height).toBeLessThanOrEqual(firstRowBox.y);
+    expect(allRowBox.width).toBe(firstRowBox.width);
+    expect(allRowBox.height).toBe(firstRowBox.height);
+    expect(Math.round(allBox.x + allBox.width)).toBe(Math.round(firstButtonBox.x + firstButtonBox.width));
 
     // 2 本目だけ取得に失敗する再現。1・3 本目は取得済み、2 本目は失敗の表示になる
     await downloadAll.click();
@@ -360,8 +368,8 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await createZipAndWait(page);
 
     const body = page.locator('#imageZipBody');
-    await body.locator('.zip-file').first().getByRole('button').click();
-    await expect(body.locator('.zip-file').first().getByText('取得済み')).toBeVisible();
+    await body.locator('.zip-file[data-file-no]').first().getByRole('button').click();
+    await expect(body.locator('.zip-file[data-file-no]').first().getByText('取得済み')).toBeVisible();
 
     // 完了済みの依頼と同じ条件 → 作り直さず、取得済みの状態もそのまま
     await body.getByRole('button', { name: '条件を変更' }).click();
@@ -369,7 +377,7 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await page.getByRole('button', { name: 'ZIPを作成' }).click();
     await expect(body).toHaveAttribute('data-zip-view', 'ready');
     await expect(body.getByText('同じ条件のため、作成済みのZIPを表示しています。')).toBeVisible();
-    await expect(body.locator('.zip-file').first().getByText('取得済み')).toBeVisible();
+    await expect(body.locator('.zip-file[data-file-no]').first().getByText('取得済み')).toBeVisible();
 
     // 条件を変えると新しく作る。作成中に画像データを開き直すと、その進み具合に戻る
     await body.getByRole('button', { name: '条件を変更' }).click();
@@ -399,7 +407,7 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     expect(await readSteps(page), 'F ではステップ 3 はいまのステップ（チェックなし）').toEqual(['done', 'done', 'current']);
     await expect(body.getByText('ZIPは削除されました')).toBeVisible();
     await expect(body.getByText('作成から24時間が過ぎたため、自動で削除されました。同じ条件でもう一度作成できます。')).toBeVisible();
-    const rows = body.locator('.zip-file');
+    const rows = body.locator('.zip-file[data-file-no]');
     await expect(rows).toHaveCount(3);
     for (let index = 0; index < 3; index += 1) {
       await expect(rows.nth(index).getByText('削除済み')).toBeVisible();
@@ -504,10 +512,10 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await expect(body).toHaveAttribute('data-zip-view', 'ready', { timeout: 20000 });
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest('#downloadOptionsModal'))), 'フォーカスはモーダルの中').toBe(true);
 
-    const firstDownload = body.locator('.zip-file').first().getByRole('button');
+    const firstDownload = body.locator('.zip-file[data-file-no]').first().getByRole('button');
     await firstDownload.focus();
     await page.keyboard.press('Enter');
-    await expect(body.locator('.zip-file').first().getByText('取得済み')).toBeVisible();
+    await expect(body.locator('.zip-file[data-file-no]').first().getByText('取得済み')).toBeVisible();
     await expect(firstDownload, '描き直しのあとも同じ行のボタンにフォーカスが残る').toBeFocused();
 
     await page.locator('#downloadZipBackBtn').focus();
