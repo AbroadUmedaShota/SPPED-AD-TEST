@@ -4,6 +4,7 @@ import { deriveSurveyLifecycleMeta, USER_STATUSES } from './services/statusServi
 import {
     ZIP_JOB_STATUSES,
     createDefaultImageZipConditions,
+    downloadAllImageZipFiles,
     downloadImageZipFile,
     getImageZipJob,
     recreateFailedImageZipFiles,
@@ -561,6 +562,16 @@ async function handleZipAction(modal, action, trigger) {
                 announce(modal, 'ZIPを取得しました。');
             } else if (result.reason === 'failed') {
                 announce(modal, '取得に失敗しました。再作成してください。');
+            }
+            break;
+        }
+        case 'download-all': {
+            if (!surveyId) break;
+            const result = await downloadAllImageZipFiles(surveyId);
+            if (result.failedCount > 0) {
+                announce(modal, `${result.downloadedCount} 本を取得しました。${result.failedCount} 本は取得に失敗しました。再作成してください。`);
+            } else if (result.downloadedCount > 0) {
+                announce(modal, `${result.downloadedCount} 本のZIPを取得しました。`);
             }
             break;
         }

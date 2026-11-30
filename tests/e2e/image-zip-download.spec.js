@@ -254,7 +254,10 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     await expect(rows.last().getByRole('button')).toBeVisible();
 
     // 下の行を取得しても、一覧のスクロール位置は先頭に戻らない
+    // 押す前にボタンを見える位置まで送っておく（クリックの直前に自動で送られる分を、比較に混ぜないため）
+    await rows.last().getByRole('button').scrollIntoViewIfNeeded();
     const scrollBefore = await list.evaluate((element) => element.scrollTop);
+    expect(scrollBefore).toBeGreaterThan(0);
     await rows.last().getByRole('button').click();
     await expect(rows.last().getByText('取得済み')).toBeVisible();
     expect(await list.evaluate((element) => element.scrollTop)).toBe(scrollBefore);
@@ -306,6 +309,47 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     }
     await rows.nth(1).getByRole('button').click();
     await expect(rows.nth(1).getByText('取得済み')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('一覧の上の「全件ダウンロード」で、取得に失敗していない ZIP をまとめて取得できる', async ({ page }) => {
+    const errors = collectErrors(page);
+    await openDownloadModal(page, { scenario: 'failed' });
+    await goToZipForm(page);
+    await createZipAndWait(page);
+
+    const body = page.locator('#imageZipBody');
+    const rows = body.locator('.zip-file');
+    const downloadAll = body.getByRole('button', { name: '全件ダウンロード' });
+
+    // 行の「ダウンロード」より上にあり、一覧の外（スクロールしない位置）にある
+    const allBox = await downloadAll.boundingBox();
+    const firstRowBox = await rows.first().boundingBox();
+    if (!allBox || !firstRowBox) throw new Error('全件ダウンロードのボタンが見つかりません');
+    expect(allBox.y + allBox.height).toBeLessThanOrEqual(firstRowBox.y);
+    expect(await downloadAll.evaluate((element) => Boolean(element.closest('.zip-files')))).toBe(false);
+
+    // 2 本目だけ取得に失敗する再現。1・3 本目は取得済み、2 本目は失敗の表示になる
+    await downloadAll.click();
+    await expect(rows.nth(0).getByText('取得済み')).toBeVisible();
+    await expect(rows.nth(2).getByText('取得済み')).toBeVisible();
+    await expect(rows.nth(1)).toHaveClass(/is-failed/);
+    await expect(rows.nth(1).getByRole('button')).toContainText('再作成');
+    await expect(downloadAll).toBeEnabled();
+    await expectModalSize(page);
+
+    // 再作成のあとは、もう一度押すと全件が取得済みになる
+    await rows.nth(1).getByRole('button', { name: /再作成/ }).click();
+    await expect(body).toHaveAttribute('data-zip-view', 'ready', { timeout: 20000 });
+    await body.getByRole('button', { name: '全件ダウンロード' }).click();
+    for (let index = 0; index < 3; index += 1) {
+      await expect(rows.nth(index).getByText('取得済み')).toBeVisible();
+    }
+
+    // 削除後の画面には出さない
+    await page.locator('#imageZipScenarioSelect').selectOption('expired');
+    await expect(body).toHaveAttribute('data-zip-view', 'expired');
+    await expect(body.getByRole('button', { name: '全件ダウンロード' })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

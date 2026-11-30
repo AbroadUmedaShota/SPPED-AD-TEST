@@ -419,6 +419,35 @@ export async function downloadImageZipFile(surveyId, fileNo) {
 }
 
 /**
+ * 取得に失敗していない ZIP をすべて取得する。結果はファイルごとの状態に残す。
+ * @param {string} surveyId
+ * @returns {Promise<{ok: boolean, reason?: string, downloadedCount: number, failedCount: number, job: object | null}>}
+ */
+export async function downloadAllImageZipFiles(surveyId) {
+  const job = refreshExpiry(jobs.get(surveyId) || null);
+  const empty = { downloadedCount: 0, failedCount: 0 };
+  if (!job) return { ok: false, reason: 'not-found', ...empty, job: null };
+  if (job.status === ZIP_JOB_STATUSES.EXPIRED) return { ok: false, reason: 'expired', ...empty, job: snapshot(job) };
+  if (job.status !== ZIP_JOB_STATUSES.READY) return { ok: false, reason: 'not-ready', ...empty, job: snapshot(job) };
+
+  const failingNos = MOCK_FAILING_FILE_NOS[mockScenario] || [];
+  let downloadedCount = 0;
+  let failedCount = 0;
+  job.files.forEach((file) => {
+    if (file.status === ZIP_FILE_STATUSES.FAILED) return;
+    const failed = failingNos.includes(file.no) && !file.recreated;
+    file.status = failed ? ZIP_FILE_STATUSES.FAILED : ZIP_FILE_STATUSES.DOWNLOADED;
+    if (failed) {
+      failedCount += 1;
+    } else {
+      downloadedCount += 1;
+    }
+  });
+  emit('updated', job);
+  return { ok: failedCount === 0, reason: failedCount > 0 ? 'failed' : undefined, downloadedCount, failedCount, job: snapshot(job) };
+}
+
+/**
  * 依頼の状態の変化を受け取る。
  * イベントの type は progress（作成中の進み具合）／completed（作成または再作成の完了）／
  * updated（受付・取得結果の反映）／expired（24 時間が過ぎて削除）。

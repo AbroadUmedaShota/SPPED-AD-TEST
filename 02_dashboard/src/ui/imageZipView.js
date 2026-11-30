@@ -240,10 +240,19 @@ function renderResult(job, reused) {
       </div>`;
 
   const rows = job.files.map((file) => renderFileRow(file, isExpired)).join('');
+  // 行ごとの「ダウンロード」の上に置く。取得に失敗した行は対象から外れる
+  const hasDownloadable = job.files.some((file) => file.status !== ZIP_FILE_STATUSES.FAILED);
+  const downloadAll = isExpired
+    ? ''
+    : `
+      <div class="zip-result__toolbar">
+        <button type="button" class="zip-file__btn" data-zip-action="download-all" data-focus-key="download-all"${hasDownloadable ? '' : ' disabled'}>${icon('download')}全件ダウンロード</button>
+      </div>`;
   return `
     <div class="zip-result">
       <div class="zip-result__summary">${summary}</div>
       ${reused && !isExpired ? '<p class="zip-reused">同じ条件のため、作成済みのZIPを表示しています。</p>' : ''}
+      ${downloadAll}
       <ul class="zip-files${job.files.length > 4 ? ' zip-files--scroll' : ''}" tabindex="0" aria-label="ZIPの一覧（全 ${job.files.length} 本）">${rows}</ul>
     </div>`;
 }
