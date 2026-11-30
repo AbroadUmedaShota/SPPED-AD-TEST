@@ -243,14 +243,19 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     const list = body.locator('.zip-files');
     const banner = body.locator('.zip-banner');
     const closeButton = page.locator('#imageZipFooter').getByRole('button', { name: '閉じる' });
+    const allRow = body.locator('.zip-file--all');
     const bannerBefore = await banner.boundingBox();
     const closeBefore = await closeButton.boundingBox();
+    const allRowBefore = await allRow.boundingBox();
     await list.hover();
     await page.mouse.wheel(0, 500);
     await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await body.evaluate((element) => element.scrollTop), '本文そのものは動かない').toBe(0);
     expect(await banner.boundingBox()).toEqual(bannerBefore);
     expect(await closeButton.boundingBox()).toEqual(closeBefore);
+    // 「全件ダウンロード」の行は、一覧をスクロールしても先頭に残り、押せる
+    expect(await allRow.boundingBox(), '全件ダウンロードの行は動かない').toEqual(allRowBefore);
+    await expect(body.getByRole('button', { name: '全件ダウンロード' })).toBeInViewport({ ratio: 1 });
     await expect(rows.last().getByRole('button')).toBeVisible();
 
     // 下の行を取得しても、一覧のスクロール位置は先頭に戻らない
@@ -323,8 +328,8 @@ test.describe('画像データのZIPダウンロード（パソコン 1440×900�
     const downloadAll = body.getByRole('button', { name: '全件ダウンロード' });
 
     // 一覧の先頭の行で、ZIP の行と同じ見た目（同じ幅・同じ高さ、ボタンの右端も同じ）
-    const allRow = body.locator('.zip-files > li').first();
-    await expect(allRow).toHaveClass(/zip-file--all/);
+    const allRow = body.locator('.zip-files > li').first().locator('.zip-file--all');
+    await expect(allRow).toBeVisible();
     await expect(allRow.locator('.zip-file__name')).toHaveText('全件ダウンロード');
     await expect(allRow.locator('.zip-file__meta')).toHaveText('全 3 本・合計 358.0 MiB');
     const allRowBox = await allRow.boundingBox();

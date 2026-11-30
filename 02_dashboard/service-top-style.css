@@ -3335,6 +3335,24 @@ n    border-color: var(--color-secondary);
     padding-right: 6px;
 }
 
+/* 「全件ダウンロード」の行は、一覧をスクロールしても先頭に残す。
+   地を塗って、下を流れる行が角の丸みの外から透けないようにする */
+#downloadOptionsModal .zip-files {
+    scroll-padding-top: 76px;
+}
+
+/* 行の間の 8px も地の色で覆う（下を流れる行の端が、固定した行のすぐ下にのぞかないように）。
+   その分は margin で打ち消し、次の行との間隔は 8px のままにする */
+#downloadOptionsModal .zip-files__pinned {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: 0 0 auto;
+    margin-bottom: -8px;
+    padding-bottom: 8px;
+    background-color: var(--color-base-card);
+}
+
 #downloadOptionsModal .zip-file {
     box-sizing: border-box;
     flex: 0 0 auto;

@@ -240,19 +240,22 @@ function renderResult(job, reused) {
       </div>`;
 
   const rows = job.files.map((file) => renderFileRow(file, isExpired)).join('');
-  // 一覧の先頭に、ZIP の行と同じ見た目で「全件ダウンロード」の行を置く。取得に失敗した行は対象から外れる
+  // 一覧の先頭に、ZIP の行と同じ見た目で「全件ダウンロード」の行を置く。取得に失敗した行は対象から外れる。
+  // この行は一覧をスクロールしても先頭に残す（.zip-files__pinned）
   const hasDownloadable = job.files.some((file) => file.status !== ZIP_FILE_STATUSES.FAILED);
   const totalSize = job.files.reduce((sum, file) => sum + Number(file.sizeMiB || 0), 0);
   const downloadAllRow = isExpired
     ? ''
     : `
-    <li class="zip-file zip-file--all">
-      <span class="zip-file__icon">${icon('folder_copy')}</span>
-      <div class="zip-file__text">
-        <strong class="zip-file__name">全件ダウンロード</strong>
-        <span class="zip-file__meta">全 ${job.files.length} 本・合計 ${totalSize.toFixed(1)} MiB</span>
+    <li class="zip-files__pinned">
+      <div class="zip-file zip-file--all">
+        <span class="zip-file__icon">${icon('folder_copy')}</span>
+        <div class="zip-file__text">
+          <strong class="zip-file__name">全件ダウンロード</strong>
+          <span class="zip-file__meta">全 ${job.files.length} 本・合計 ${totalSize.toFixed(1)} MiB</span>
+        </div>
+        <button type="button" class="zip-file__btn" data-zip-action="download-all" data-focus-key="download-all" aria-label="全件ダウンロード"${hasDownloadable ? '' : ' disabled'}>${icon('download')}ダウンロード</button>
       </div>
-      <button type="button" class="zip-file__btn" data-zip-action="download-all" data-focus-key="download-all" aria-label="全件ダウンロード"${hasDownloadable ? '' : ' disabled'}>${icon('download')}ダウンロード</button>
     </li>`;
   const rowCount = job.files.length + (isExpired ? 0 : 1);
   return `
