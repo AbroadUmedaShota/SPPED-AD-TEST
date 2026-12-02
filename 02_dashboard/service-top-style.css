@@ -4914,11 +4914,6 @@ body[data-page-id="survey-list"] .survey-list-sort-summary {
     display: none;
 }
 
-/* ブランドのシンボルと読み上げ名を残し、文字ロゴだけを隠す。 */
-body[data-page-id="survey-list"] #header-placeholder header img[src$="/speed-ad-wordmark-horizontal-white.svg"] {
-    display: none;
-}
-
 /* 右側のユーザー情報は、幅が足りないときに 1 行のまま省略する。 */
 body[data-page-id="survey-list"] #header-placeholder header {
     gap: 0.75rem;
@@ -5492,6 +5487,11 @@ body[data-page-id="survey-list"] #surveyUrlInput {
 
 /* --- 767px 以下: スマートフォンのタイトル行とヘッダー --- */
 @media (max-width: 767px) {
+    /* ブランドのシンボルと読み上げ名を残し、文字ロゴだけを隠す。 */
+    body[data-page-id="survey-list"] #header-placeholder header img[src$="/speed-ad-wordmark-horizontal-white.svg"] {
+        display: none;
+    }
+
     /* 「アンケート新規作成」をタイトルの右に並べるため、文字と余白を少し詰める（文言は同じ） */
     body[data-page-id="survey-list"] .survey-list-title-row {
         gap: 8px;

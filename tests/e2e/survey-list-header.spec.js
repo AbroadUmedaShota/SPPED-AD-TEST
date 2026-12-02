@@ -4,11 +4,11 @@ const { test, expect } = require('@playwright/test');
 const LIST_URL = '/02_dashboard/index.html';
 const LONG_ACCOUNT = 'sample-account-with-a-long-address-for-the-layout-check-sample-account-with-a-long-address-for-the-layout-check@example.comさん';
 
-for (const width of [320, 375, 820, 1440]) {
+for (const width of [320, 375, 767, 768, 820, 1440]) {
   test.describe(`アンケート一覧ヘッダー ${width}px`, () => {
     test.use({ viewport: { width, height: 900 }, reducedMotion: 'reduce', hasTouch: width < 1024 });
 
-    test('白いシンボルとアカウントを表示し、幅に応じてサイドバーを操作できる', async ({ page }, testInfo) => {
+    test('幅に応じたロゴを表示し、アカウントとサイドバーを操作できる', async ({ page }, testInfo) => {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.route('**/common/header.html*', async (route) => {
@@ -21,16 +21,24 @@ for (const width of [320, 375, 820, 1440]) {
       const header = page.locator('#header-placeholder header');
       const brand = header.getByRole('img', { name: 'SPEED AD', exact: true });
       const mark = brand.locator('img[src$="speed-ad-emblem-white.svg"]');
+      const wordmark = brand.locator('img[src$="speed-ad-wordmark-horizontal-white.svg"]');
       const account = header.getByRole('link', { name: '現在のユーザー情報' });
-      await expect(brand.locator('img:visible')).toHaveCount(1);
+      const showWordmark = width >= 768;
+      await expect(brand.locator('img:visible')).toHaveCount(showWordmark ? 2 : 1);
+      if (showWordmark) {
+        await expect(wordmark).toBeVisible();
+        await expect(wordmark).toHaveJSProperty('complete', true);
+        expect(await wordmark.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth > 0)).toBe(true);
+      } else {
+        await expect(wordmark).toBeHidden();
+      }
       await expect(mark).toBeVisible();
       expect(await mark.evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
-      const markBox = await mark.boundingBox();
+      const brandBox = await brand.boundingBox();
       const accountBox = await account.boundingBox();
-      expect(markBox).toMatchObject({ width: 32, height: 32 });
-      expect(accountBox).not.toBeNull();
-      if (!markBox || !accountBox) throw new Error('ヘッダーの表示領域を取得できません');
-      expect(markBox.x + markBox.width).toBeLessThan(accountBox.x);
+      expect(await mark.boundingBox()).toMatchObject({ width: 32, height: 32 });
+      if (!brandBox || !accountBox) throw new Error('ヘッダーの表示領域を取得できません');
+      expect(brandBox.x + brandBox.width).toBeLessThan(accountBox.x);
       expect(accountBox.x + accountBox.width).toBeLessThanOrEqual(width);
       await expect(account).toHaveText(LONG_ACCOUNT);
       await expect(account).toHaveCSS('white-space', 'nowrap');
