@@ -4914,6 +4914,27 @@ body[data-page-id="survey-list"] .survey-list-sort-summary {
     display: none;
 }
 
+/* 右側のユーザー情報は、幅が足りないときに 1 行のまま省略する。 */
+body[data-page-id="survey-list"] #header-placeholder header {
+    gap: 0.75rem;
+}
+
+body[data-page-id="survey-list"] #header-placeholder header > div:first-child {
+    flex-shrink: 0;
+}
+
+body[data-page-id="survey-list"] #header-placeholder header > div:last-child {
+    min-width: 0;
+}
+
+body[data-page-id="survey-list"] #header-placeholder header a[aria-label="現在のユーザー情報"] {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* タイトルの上の余分な空き（80px）を詰める。
    ・固定ヘッダーの分の空きが、#header-placeholder の min-height（64px）と、その下の枠の pt-16（64px）で二重に取られている。
      ヘッダーは position: fixed で場所を取らないので、置き場の高さは 0 にしてよい。
@@ -5466,6 +5487,11 @@ body[data-page-id="survey-list"] #surveyUrlInput {
 
 /* --- 767px 以下: スマートフォンのタイトル行とヘッダー --- */
 @media (max-width: 767px) {
+    /* ブランドのシンボルと読み上げ名を残し、文字ロゴだけを隠す。 */
+    body[data-page-id="survey-list"] #header-placeholder header img[src$="/speed-ad-wordmark-horizontal-white.svg"] {
+        display: none;
+    }
+
     /* 「アンケート新規作成」をタイトルの右に並べるため、文字と余白を少し詰める（文言は同じ） */
     body[data-page-id="survey-list"] .survey-list-title-row {
         gap: 8px;
@@ -5480,27 +5506,6 @@ body[data-page-id="survey-list"] #surveyUrlInput {
         padding-left: 12px;
         padding-right: 12px;
         font-size: 13px;
-    }
-
-    /* ヘッダーのユーザー名: 入りきらない分だけ末尾を「…」にする。共通ヘッダーの HTML は変えない */
-    body[data-page-id="survey-list"] #header-placeholder header {
-        gap: 0.75rem;
-    }
-
-    body[data-page-id="survey-list"] #header-placeholder header > div:first-child {
-        flex-shrink: 0;
-    }
-
-    body[data-page-id="survey-list"] #header-placeholder header > div:last-child {
-        min-width: 0;
-    }
-
-    body[data-page-id="survey-list"] #header-placeholder header a[aria-label="現在のユーザー情報"] {
-        display: block;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 }
 
