@@ -375,6 +375,7 @@
     <section class="list-pane" aria-label="問い合わせ一覧">
       <div class="status-summary" id="statusSummary" role="tablist" aria-label="対応ステータス"></div>
       <div id="submissionPanel" role="tabpanel">
+      <p id="viewerReadOnlyNotice" role="status" hidden>閲覧専用です。対応状態・内部メモの保存は停止しています。</p>
       <div class="toolbar">
         <input id="searchInput" type="search" placeholder="検索">
         <select id="statusFilter" hidden aria-hidden="true" tabindex="-1">
@@ -621,6 +622,7 @@
       counts: { total: 0, active: 0, 未対応: 0, 対応中: 0, 保留: 0, 対応済み: 0 },
       loading: false,
       saving: false,
+      readOnly: false,
       page: { total: 0, from: 0, to: 0, previousPageToken: '', nextPageToken: '' },
       currentPageToken: '',
       appliedStatus: 'active',
@@ -728,10 +730,17 @@
       detailView.querySelectorAll('button, input, select, textarea').forEach((control) => { control.disabled = disabled; });
       ['statusSelect', 'internalNote', 'saveStatusButton'].forEach((id) => {
         const control = document.getElementById(id);
-        if (control) control.disabled = disabled;
+        if (control) control.disabled = disabled || state.readOnly;
       });
+      detailView.querySelectorAll('.quick-status').forEach((control) => { control.disabled = disabled || state.readOnly; });
       searchInput.disabled = state.saving;
       statusSummary.querySelectorAll('[role="tab"]').forEach((tab) => { tab.disabled = state.saving; });
+    }
+
+    function setViewerReadOnly(readOnly) {
+      state.readOnly = readOnly === true;
+      document.getElementById('viewerReadOnlyNotice').hidden = !state.readOnly;
+      setDetailInteractionDisabled(state.loading || state.saving);
     }
 
     function setAttachmentModalVisibility(isVisible) {
@@ -1054,6 +1063,7 @@
         });
         if (requestSerial !== state.listRequestSerial) return;
         validateListResponse(result, selectedId);
+        setViewerReadOnly(result.readOnly);
         state.submissions = result.submissions || [];
         state.listError = false;
         state.listState = 'loaded';
@@ -1120,7 +1130,7 @@
     }
 
     async function saveStatus(nextStatus) {
-      if (state.saving || state.loading) return;
+      if (state.readOnly || state.saving || state.loading) return;
       const saveRequestSerial = ++state.saveRequestSerial;
       const submissionId = state.selectedId;
       const statusSelect = document.getElementById('statusSelect');
@@ -1157,6 +1167,7 @@
         }
       } catch (error) {
         if (saveRequestSerial !== state.saveRequestSerial || state.selectedId !== submissionId) return;
+        if (String(error.message || error).includes('[CONTACT_READ_ONLY]')) setViewerReadOnly(true);
         message.textContent = String(error.message || error);
         message.classList.add('error');
       } finally {
@@ -1165,7 +1176,6 @@
           refreshButton.disabled = state.loading;
           setDetailInteractionDisabled(state.loading);
           renderNavigation();
-          button.disabled = false;
         }
       }
     }
@@ -1343,6 +1353,8 @@
       state.dirty = false;
       state.loading = false;
       state.saving = false;
+      state.readOnly = false;
+      document.getElementById('viewerReadOnlyNotice').hidden = true;
       state.listState = 'unobserved';
       state.counts = { total: 0, active: 0, 未対応: 0, 対応中: 0, 保留: 0, 対応済み: 0 };
       state.page = { total: 0, from: 0, to: 0, previousPageToken: '', nextPageToken: '' };
@@ -1367,6 +1379,7 @@
       viewerEmail.textContent = viewerContext.email || '';
       deniedView.hidden = true;
       appView.hidden = false;
+      setViewerReadOnly(viewerContext.readOnly);
       refreshButton.addEventListener('click', loadList);
       pagePrev.addEventListener('click', () => loadList({ pageToken: state.page.previousPageToken, selectEdge: 'first' }));
       pageNext.addEventListener('click', () => loadList({ pageToken: state.page.nextPageToken, selectEdge: 'first' }));

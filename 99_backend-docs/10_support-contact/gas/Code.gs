@@ -588,7 +588,8 @@ function sendUserReceipt_(payload, fromState) {
 function sendInternalNotification_(payload, receivedAt, fromState) {
   var fromEmail = getProperty_('CONTACT_FROM_EMAIL', DEFAULT_FROM_EMAIL);
   var notifyEmails = getInternalNotifyEmails_(payload);
-  var viewerDetailUrl = buildViewerDetailUrl_(payload.submissionId);
+  var opsTarget = getProperty_('CONTACT_NOTIFY_LINK_TARGET', 'viewer') === 'ops';
+  var viewerDetailUrl = buildViewerDetailUrl_(payload.submissionId, opsTarget);
   var subjectPrefix = payload.testMode ? '【TEST】【SPEED AD】' : '【SPEED AD】';
   var subject = subjectPrefix + '新規お問い合わせ';
   var body = [
@@ -596,7 +597,7 @@ function sendInternalNotification_(payload, receivedAt, fromState) {
       ? 'SPEED AD サポート問い合わせのテスト投稿を受け付けました。メール通知は梅田さんのみに送信しています。'
       : 'SPEED AD サポート問い合わせを受け付けました。',
     '',
-    '確認アプリ: ' + (viewerDetailUrl || 'CONTACT_VIEWER_BASE_URL 未設定'),
+    '確認アプリ: ' + (viewerDetailUrl || (opsTarget ? '受付IDが不正なためリンクを表示できません' : 'CONTACT_VIEWER_BASE_URL 未設定')),
     '',
     '受付ID: ' + payload.submissionId,
     '受付日時: ' + receivedAt,
@@ -616,7 +617,13 @@ function getUserReceiptEmail_(payload) {
   return payload && payload.testMode ? TEST_NOTIFY_EMAIL : payload.email;
 }
 
-function buildViewerDetailUrl_(submissionId) {
+function buildViewerDetailUrl_(submissionId, opsTarget) {
+  if (opsTarget === undefined) opsTarget = getProperty_('CONTACT_NOTIFY_LINK_TARGET', 'viewer') === 'ops';
+  if (opsTarget) {
+    var id = String(submissionId || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return '';
+    return 'https://ops.speed-ad.com/?contactId=' + encodeURIComponent(id);
+  }
   var baseUrl = String(getProperty_('CONTACT_VIEWER_BASE_URL', '') || '').trim();
   if (!baseUrl) return '';
   var separator = baseUrl.indexOf('?') === -1 ? '?' : '&';

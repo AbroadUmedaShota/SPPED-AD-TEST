@@ -81,7 +81,7 @@ function runtime(email = 'reader@abroad-o.com', { sessionThrows = false, missing
       getEffectiveUser() { throw new Error('Effective user must never be used'); },
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty(key) { accesses.push(`property:${key}`); return properties[key] ?? null; } }) },
-    SpreadsheetApp: { openById(id) {
+    SpreadsheetApp: { flush() { assert.equal(locked, true, 'writes flush before releasing the script lock'); }, openById(id) {
       accesses.push(`sheet:${id}`);
       assert.equal(id, 'configured-sheet');
       return { getSheetByName(name) { assert.equal(name, 'contact_submissions'); return sheet; } };
@@ -934,7 +934,7 @@ for (const email of ['customer@speed-ad.com', '  CuStOmEr@SPEED-AD.COM  ']) {
     assert.equal(JSON.parse(sessionEntry.value).sub, 'google-customer-subject');
     const context = env.api.getViewerContext(env.proof);
     assert.equal(context.authMode, 'google-oauth');
-    assert.deepEqual(Object.keys(context).sort(), ['allowed', 'authMode', 'email']);
+    assert.deepEqual(Object.keys(context).sort(), ['allowed', 'authMode', 'email', 'readOnly']);
     env.api.doGet({ parameter: { id: 'case-b' } });
     assert.equal(env.templates.at(-1).name, 'Index');
     assert.equal(Object.keys(env.templates.at(-1).viewerContext).length, 0);
@@ -1503,4 +1503,69 @@ test('notification entry reaches Google directly and keeps its case through an e
   const proof = storage.get(tabProofKey);
   assert.equal(env.api.getViewerContext(proof).email, 'customer@speed-ad.com');
   assert.equal(env.api.getContactSubmission(caseId, proof).submission.submission_id, caseId);
+});
+
+test('cutover fence stops direct edits by staff and the mailbox while preserving reads', () => {
+  for (const email of ['reader@abroad-o.com', 'customer@speed-ad.com']) {
+    const customer = email.startsWith('customer');
+    const env = runtime(email, { oauth: customer });
+    const proof = customer ? env.proof : undefined;
+    if (customer) {
+      const authorization = beginOAuth(env, 'case-a');
+      env.respond(() => tokenResponse(env, authorization));
+      assert.ok(finishOAuth(env, authorization).returnUrl.endsWith('?id=case-a'));
+    }
+    assert.equal(env.api.getViewerContext(proof).readOnly, false);
+    env.api.updateContactSubmissionStatus('case-a', '対応中', '現行編集', proof);
+    const before = env.rows.map((row) => [...row]);
+    const count = env.writes.length;
+    for (const mode of ['read_only', 'unexpected']) {
+      env.properties.CONTACT_VIEWER_WRITE_MODE = mode;
+      assert.equal(env.api.getViewerContext(proof).readOnly, true);
+      assert.throws(() => env.api.updateContactSubmissionStatus('case-a', '対応済み', '変更', proof), /CONTACT_READ_ONLY/);
+      assert.deepEqual(env.rows, before);
+      assert.equal(env.writes.length, count);
+      assert.equal(env.api.listContactSubmissions({}, proof).readOnly, true);
+      assert.equal(env.api.getContactSubmission('case-a', proof).submission.internal_note, '現行編集');
+      assert.equal(env.api.getAttachmentPreview('case-a', 'file-a', proof).ok, true);
+    }
+    env.properties.CONTACT_VIEWER_WRITE_MODE = 'read_only';
+    assert.doesNotThrow(() => env.api.verifyContactViewerWriteDrain_());
+    env.properties.CONTACT_VIEWER_WRITE_MODE = 'enabled';
+    assert.throws(() => env.api.verifyContactViewerWriteDrain_(), /read_only/);
+    assert.equal(env.api.getViewerContext(proof).readOnly, false);
+    env.api.updateContactSubmissionStatus('case-a', '保留', '再開後', proof);
+  }
+});
+
+test('read-only viewer displays the banner and blocks the save UI without blocking reads', async () => {
+  const env = runtime('reader@abroad-o.com');
+  env.properties.CONTACT_VIEWER_WRITE_MODE = 'read_only';
+  const app = uiRuntime(env, 'case-a');
+  await app.ui.bootstrapViewer();
+  await new Promise(setImmediate);
+  assert.equal(app.elements.get('viewerReadOnlyNotice').hidden, false);
+  assert.equal(app.elements.get('statusSelect').disabled, true);
+  assert.equal(app.elements.get('internalNote').disabled, true);
+  assert.equal(app.elements.get('saveStatusButton').disabled, true);
+  assert.ok(app.calls.some(([name]) => name === 'getContactSubmission'));
+  await app.ui.saveStatus('対応済み');
+  assert.ok(!app.calls.some(([name]) => name === 'updateContactSubmissionStatus'));
+  assert.deepEqual(env.writes, []);
+});
+
+test('a save queued before the cutover checks the mode after acquiring the lock', () => {
+  const env = runtime();
+  const getLock = env.api.LockService.getScriptLock;
+  env.api.LockService.getScriptLock = () => {
+    const lock = getLock();
+    return { ...lock, waitLock() {
+      env.properties.CONTACT_VIEWER_WRITE_MODE = 'read_only';
+      lock.waitLock();
+    } };
+  };
+  assert.equal(env.api.getViewerContext().readOnly, false);
+  assert.throws(() => env.api.updateContactSubmissionStatus('case-a', '対応済み', '変更'), /CONTACT_READ_ONLY/);
+  assert.deepEqual(env.writes, []);
+  env.api.verifyContactViewerWriteDrain_();
 });
