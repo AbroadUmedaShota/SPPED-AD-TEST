@@ -588,8 +588,10 @@ function sendUserReceipt_(payload, fromState) {
 function sendInternalNotification_(payload, receivedAt, fromState) {
   var fromEmail = getProperty_('CONTACT_FROM_EMAIL', DEFAULT_FROM_EMAIL);
   var notifyEmails = getInternalNotifyEmails_(payload);
-  var opsTarget = getProperty_('CONTACT_NOTIFY_LINK_TARGET', 'viewer') === 'ops';
-  var viewerDetailUrl = buildViewerDetailUrl_(payload.submissionId, opsTarget);
+  var linkTarget = getContactNotifyLinkTarget_();
+  var viewerDetailUrl = buildViewerDetailUrl_(payload.submissionId, linkTarget);
+  var linkUnavailable = linkTarget === 'ops' ? '受付IDが不正なためリンクを表示できません' :
+    linkTarget === 'viewer' ? 'CONTACT_VIEWER_BASE_URL 未設定' : 'CONTACT_NOTIFY_LINK_TARGET の設定を確認してください';
   var subjectPrefix = payload.testMode ? '【TEST】【SPEED AD】' : '【SPEED AD】';
   var subject = subjectPrefix + '新規お問い合わせ';
   var body = [
@@ -597,7 +599,7 @@ function sendInternalNotification_(payload, receivedAt, fromState) {
       ? 'SPEED AD サポート問い合わせのテスト投稿を受け付けました。メール通知は梅田さんのみに送信しています。'
       : 'SPEED AD サポート問い合わせを受け付けました。',
     '',
-    '確認アプリ: ' + (viewerDetailUrl || (opsTarget ? '受付IDが不正なためリンクを表示できません' : 'CONTACT_VIEWER_BASE_URL 未設定')),
+    '確認アプリ: ' + (viewerDetailUrl || linkUnavailable),
     '',
     '受付ID: ' + payload.submissionId,
     '受付日時: ' + receivedAt,
@@ -617,13 +619,19 @@ function getUserReceiptEmail_(payload) {
   return payload && payload.testMode ? TEST_NOTIFY_EMAIL : payload.email;
 }
 
-function buildViewerDetailUrl_(submissionId, opsTarget) {
-  if (opsTarget === undefined) opsTarget = getProperty_('CONTACT_NOTIFY_LINK_TARGET', 'viewer') === 'ops';
-  if (opsTarget) {
+function getContactNotifyLinkTarget_() {
+  var value = PropertiesService.getScriptProperties().getProperty('CONTACT_NOTIFY_LINK_TARGET');
+  return value == null ? 'viewer' : value;
+}
+
+function buildViewerDetailUrl_(submissionId, linkTarget) {
+  if (linkTarget === undefined) linkTarget = getContactNotifyLinkTarget_();
+  if (linkTarget === 'ops') {
     var id = String(submissionId || '');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return '';
-    return 'https://ops.speed-ad.com/?contactId=' + encodeURIComponent(id);
+    return 'https://ops.speed-ad.com/?contactId=' + encodeURIComponent(id.toLowerCase());
   }
+  if (linkTarget !== 'viewer') return '';
   var baseUrl = String(getProperty_('CONTACT_VIEWER_BASE_URL', '') || '').trim();
   if (!baseUrl) return '';
   var separator = baseUrl.indexOf('?') === -1 ? '?' : '&';

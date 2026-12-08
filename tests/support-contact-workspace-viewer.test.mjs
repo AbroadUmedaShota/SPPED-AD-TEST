@@ -1569,3 +1569,34 @@ test('a save queued before the cutover checks the mode after acquiring the lock'
   assert.deepEqual(env.writes, []);
   env.api.verifyContactViewerWriteDrain_();
 });
+
+test('an already open viewer restores the saved status on a rejected quick action and labels a draft memo', async () => {
+  for (const draft of ['保存済みメモ', '入力中のメモ']) {
+    const env = runtime();
+    env.api.updateContactSubmissionStatus('case-a', '対応中', '保存済みメモ');
+    const app = uiRuntime(env, 'case-a');
+    await app.ui.bootstrapViewer();
+    await new Promise(setImmediate);
+    assert.equal(app.state.selectedId, 'case-a');
+    const status = app.elements.get('statusSelect');
+    const memo = app.elements.get('internalNote');
+    status.value = '対応中';
+    memo.value = draft;
+    app.ui.markDirty();
+    assert.equal(app.state.readOnly, false);
+    const writesBefore = env.writes.length;
+    env.properties.CONTACT_VIEWER_WRITE_MODE = 'read_only';
+    await app.ui.saveStatus('対応済み');
+    assert.ok(app.calls.some(([name, id, value]) => name === 'updateContactSubmissionStatus' && id === 'case-a' && value === '対応済み'));
+    assert.equal(env.writes.length, writesBefore);
+    assert.equal(env.api.getContactSubmission('case-a').submission.handled_status, '対応中');
+    assert.equal(env.api.getContactSubmission('case-a').submission.internal_note, '保存済みメモ');
+    assert.equal(status.value, '対応中');
+    assert.equal(memo.value, draft);
+    assert.equal(status.disabled, true);
+    assert.equal(app.elements.get('viewerReadOnlyNotice').hidden, false);
+    assert.equal(app.state.dirty, draft !== '保存済みメモ');
+    assert.match(app.elements.get('statusSaveMessage').textContent,
+      draft === '保存済みメモ' ? /保存済みの対応状態/ : /入力中の内部メモは保存されていません/);
+  }
+});

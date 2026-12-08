@@ -99,6 +99,25 @@ test('OPS changes only the internal link, and an invalid id still stores and sen
     assert.equal(ops.sent[0][2], legacy.sent[0][2].replace(expectedLegacy, expectedOps));
     for (const index of [0, 1, 3]) assert.deepEqual(ops.sent[0][index], legacy.sent[0][index]);
     assert.doesNotMatch(ops.sent[0][2], /legacy-test-token/);
+
+    const uppercase = id.toUpperCase();
+    const upperOps = submit('ops', uppercase, testMode);
+    const upperViewer = submit('viewer', uppercase, testMode);
+    assert.ok(upperOps.sent[0][2].includes(expectedOps + '\n'));
+    assert.ok(upperViewer.sent[0][2].includes(expectedLegacy.replace(id, uppercase)));
+    for (const unknownTarget of ['invalid', '', 'OPS']) {
+      const unknown = submit(unknownTarget, id, testMode);
+      assert.equal(unknown.result.ok, true);
+      assert.equal(unknown.result.mailStatus, 'sent');
+      assert.equal(unknown.rows.length, 1);
+      assert.equal(unknown.rows[0].submission_id, id);
+      assert.equal(unknown.updates[0][1].mail_status, 'sent');
+      assert.equal(unknown.sent.length, 2);
+      assert.deepEqual(unknown.sent[1], legacy.sent[1]);
+      for (const index of [0, 1, 3]) assert.deepEqual(unknown.sent[0][index], legacy.sent[0][index]);
+      assert.equal(unknown.sent[0][2], legacy.sent[0][2].replace(expectedLegacy, 'CONTACT_NOTIFY_LINK_TARGET の設定を確認してください'));
+      assert.doesNotMatch(unknown.sent[0][2], /script\.google\.com|ops\.speed-ad\.com|legacy-test-token/);
+    }
   }
   for (const invalidId of ['invalid', id + '?x=1', '00000000-0000-0000-0000-000000000000']) {
     const invalid = submit('ops', invalidId);

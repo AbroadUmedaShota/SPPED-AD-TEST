@@ -738,6 +738,19 @@
     }
 
     function setViewerReadOnly(readOnly) {
+      if (readOnly === true && !state.readOnly && state.detail) {
+        const statusSelect = document.getElementById('statusSelect');
+        const internalNote = document.getElementById('internalNote');
+        const message = document.getElementById('statusSaveMessage');
+        if (statusSelect) statusSelect.value = state.detailSnapshot.handled_status;
+        state.dirty = Boolean(internalNote && internalNote.value !== state.detailSnapshot.internal_note);
+        if (message) {
+          message.classList.remove('success');
+          message.textContent = state.dirty
+            ? '閲覧専用です。入力中の内部メモは保存されていません。'
+            : '閲覧専用です。保存済みの対応状態を表示しています。';
+        }
+      }
       state.readOnly = readOnly === true;
       document.getElementById('viewerReadOnlyNotice').hidden = !state.readOnly;
       setDetailInteractionDisabled(state.loading || state.saving);
@@ -1167,8 +1180,12 @@
         }
       } catch (error) {
         if (saveRequestSerial !== state.saveRequestSerial || state.selectedId !== submissionId) return;
-        if (String(error.message || error).includes('[CONTACT_READ_ONLY]')) setViewerReadOnly(true);
-        message.textContent = String(error.message || error);
+        const errorMessage = String(error.message || error);
+        if (errorMessage.includes('[CONTACT_READ_ONLY]')) {
+          setViewerReadOnly(true);
+        } else {
+          message.textContent = errorMessage;
+        }
         message.classList.add('error');
       } finally {
         if (saveRequestSerial === state.saveRequestSerial) {
