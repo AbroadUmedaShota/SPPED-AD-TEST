@@ -27,6 +27,7 @@
 | `CONTACT_SHEET_NAME` | 任意 | 既定は `contact_submissions` |
 | `CONTACT_VIEWER_EMAILS` | 必須 | 確認アプリ利用者。カンマ、セミコロン、改行区切りで複数指定可能 |
 | `CONTACT_VIEWER_ACCESS_TOKEN` | 必須 | 通知URLの `#token=` に付与する確認用トークン。repoには実値を記録しない |
+| `CONTACT_LEGACY_VIEWER_WRITE_MODE` | 任意 | OPS切替候補では未設定・空欄・`read_only`・その他の値で閲覧専用。`enabled` の明示でのみ対応更新・整理実行を許可する。[OPS切替手順](../OPS_CUTOVER.md) |
 
 初期値:
 
