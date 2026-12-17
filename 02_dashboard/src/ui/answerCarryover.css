@@ -1,0 +1,125 @@
+.carryover-trial .carryover-message:empty,
+.carryover-trial .carryover-summary[hidden],
+.carryover-trial .carryover-restored[hidden],
+.carryover-trial #fresh-answer-button[hidden] {
+  display: none;
+}
+
+.carryover-trial .carryover-message:not(:empty),
+.carryover-trial .carryover-summary {
+  margin: 0 0 16px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.carryover-trial .carryover-message:not(:empty) {
+  margin-top: 16px;
+  color: #694300;
+  background: #fff5d9;
+}
+
+.carryover-trial .carryover-summary,
+.carryover-trial .carryover-restored {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #124d9c;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.carryover-trial .carryover-summary {
+  background: #e2efff;
+  border: 1px solid #b4d1f6;
+}
+
+.carryover-trial .carryover-control {
+  margin-top: 14px;
+  border-top: 1px solid #dfe7f1;
+  padding-top: 6px;
+}
+
+.carryover-trial .carryover-control label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #22496e;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.carryover-trial .carryover-control input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.carryover-trial .carryover-control p {
+  color: #506580;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.carryover-trial #clear-all-carryover,
+.carryover-trial [data-clear-carryover] {
+  flex: none;
+  min-height: 44px;
+  min-width: 52px;
+  padding: 6px 10px;
+  border: 1px solid #adc5e4;
+  background: white;
+  color: #175799;
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.carryover-trial #continuous-answer-container.has-carryover {
+  display: grid;
+  gap: 16px;
+}
+
+.carryover-trial #continuous-answer-container.has-carryover p {
+  font-size: 14px;
+  color: #475e78;
+}
+
+.carryover-trial .has-carryover #continuous-answer-button,
+.carryover-trial #fresh-answer-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 54px;
+  width: 100%;
+  padding: 12px 10px;
+  text-decoration: none;
+  border-radius: 9px;
+  border: 1px solid #1458bd;
+  background: #1762c7;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.carryover-trial #fresh-answer-button {
+  flex-wrap: wrap;
+  border-color: #93abc8;
+  background: white;
+  color: #20446f;
+}
+
+.carryover-trial #fresh-answer-button span {
+  white-space: nowrap;
+}
+
+.carryover-trial #fresh-answer-button:hover,
+.carryover-trial [data-clear-carryover]:hover,
+.carryover-trial #clear-all-carryover:hover {
+  background: #eff6ff;
+}

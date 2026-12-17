@@ -4,6 +4,8 @@
  */
 
 import { resolveDashboardDataPath } from './utils.js';
+import { canAnswerAgain, openAnswerCarryover } from './services/answerCarryover.js';
+import { setupCarryoverForm } from './ui/answerCarryover.js';
 import {
     LANGUAGE_LABELS,
     formatMessage,
@@ -15,6 +17,8 @@ import {
 const state = {
     surveyId: null,
     surveyData: null,
+    carryover: null,
+    carryoverForm: null,
     answers: {},
     draftExists: false,
     sessionId: `session_${Date.now()}`,
@@ -218,6 +222,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // プレビューでもバリデーション動作を確認できるよう手入力モーダルは有効化
                 DOMElements.bizcardManualButton.addEventListener('click', openManualInputModal);
             }
+        } else if (state.carryover) {
+            // 共有端末の試用では通常のドラフト・回答履歴を作成しない。
+            document.body.classList.add('carryover-trial');
+            DOMElements.surveyForm.autocomplete = 'off';
+            DOMElements.surveyForm.addEventListener('submit', event => event.preventDefault());
+            setupEventListeners();
+            renderSurvey();
+            state.carryoverForm = setupCarryoverForm({
+                store: state.carryover,
+                form: DOMElements.surveyForm,
+                surveyId: state.surveyId,
+                answers: state.answers,
+            });
+            disablePullToRefresh();
         } else {
             setupEventListeners();
             await checkForDraft();
@@ -337,6 +355,12 @@ async function loadSurveyData() {
             throw new Error(formatMessage('ja', 'surveyAnswer.surveyNotFound', { surveyId: state.surveyId }));
         }
         state.surveyData = await response.json();
+        if (state.surveyData.mockAnswerCarryover) {
+            // 完了画面と同じ、型や選択肢を正規化する前の定義を照合する。
+            state.carryover = openAnswerCarryover(
+                state.surveyId, state.surveyData, 'answer', canAnswerAgain(state.surveyData),
+            );
+        }
     }
 
     // データ構造の正規化
@@ -1384,6 +1408,10 @@ function createQuestionElement(question, index) {
                 field.type = 'text';
             }
             if (min > 0) field.minLength = min;
+            if (state.carryover && validation?.pattern) {
+                field.pattern = validation.pattern;
+                field.autocomplete = 'off';
+            }
 
             const warningDiv = document.createElement('div');
             warningDiv.className = 'text-error text-sm mt-1';
@@ -2064,7 +2092,7 @@ function createQuestionElement(question, index) {
         }
         state.hasUnsavedChanges = true;
         validateField(questionId); // リアルタイムバリデーションを実行
-        console.log('Answers updated:', state.answers);
+        if (!state.carryover) console.log('Answers updated:', state.answers);
     });
 
     return fieldset;
@@ -2165,6 +2193,18 @@ function validateField(questionId) {
         }
     }
 
+    if (state.carryover && question.type === 'free_answer') {
+        const input = fieldset.querySelector('input[type="text"]');
+        if (input && input.pattern) {
+            const warning = input.nextElementSibling;
+            const invalid = input.validity.patternMismatch || !isValid;
+            input.setAttribute('aria-invalid', String(invalid));
+            warning.textContent = invalid ? '半角数字8桁で入力してください。' : '';
+            warning.style.display = invalid ? 'block' : 'none';
+            isValid = !invalid;
+        }
+    }
+
     if (isValid) {
         fieldset.classList.remove('border-error', 'border-2');
     } else {
@@ -2258,8 +2298,19 @@ function showContactRequiredModal() {
 async function handleSubmit() {
     if (state.isSubmitting) return;
 
+    if (state.carryoverForm) {
+        state.carryoverForm.checkExpiry();
+        DOMElements.errorContainer.classList.add('hidden');
+    }
     if (!validateForm()) {
-        showToast(t('common.required'));
+        const invalid = state.carryoverForm && DOMElements.surveyForm.querySelector('[aria-invalid="true"]');
+        if (invalid) {
+            const card = invalid.closest('fieldset');
+            card.querySelector('.accordion-header[data-state="closed"]')?.click();
+            invalid.focus();
+        } else {
+            showToast(t('common.required'));
+        }
         return;
     }
 
@@ -2284,6 +2335,31 @@ async function handleSubmit() {
 
         // ダミーのアップロード処理
         await simulateUpload(finalAnswers);
+
+        if (state.carryover) {
+            if (state.carryoverForm.takeFailure()) {
+                DOMElements.errorContainer.textContent = '送信に失敗しました。入力内容を確認して、もう一度送信してください。';
+                DOMElements.errorContainer.classList.remove('hidden');
+                DOMElements.errorContainer.scrollIntoView({ block: 'center' });
+                state.isSubmitting = false;
+                DOMElements.submitSurveyButton.disabled = false;
+                showSubmittingModal(false);
+                return;
+            }
+            state.carryoverForm.checkExpiry();
+            if (!validateForm()) {
+                state.isSubmitting = false;
+                DOMElements.submitSurveyButton.disabled = false;
+                showSubmittingModal(false);
+                DOMElements.surveyForm.querySelector('[aria-invalid="true"]')?.focus();
+                return;
+            }
+            state.carryover.saveSuccessfulAnswer(finalAnswers.answers, state.carryoverForm.selected);
+            const params = new URLSearchParams({ surveyId: state.surveyId, answerLocale: getCurrentLocale() });
+            if (canAnswerAgain(state.surveyData)) params.set('continuous', 'true');
+            window.location.replace(`thankYouScreen.html?${params}`);
+            return;
+        }
 
         // ローカルストレージに保存
         const responseKey = `survey_response_${state.surveyId}_${Date.now()}`;
@@ -2325,7 +2401,7 @@ async function handleSubmit() {
         let thankYouUrl = thankYouSettings.url || 'thankYouScreen.html';
         thankYouUrl += `?surveyId=${state.surveyId}`;
         thankYouUrl += `&answerLocale=${encodeURIComponent(getCurrentLocale())}`;
-        if (state.surveyData.plan === 'premium') {
+        if (canAnswerAgain(state.surveyData)) {
             thankYouUrl += '&continuous=true';
         }
         window.location.href = thankYouUrl;
