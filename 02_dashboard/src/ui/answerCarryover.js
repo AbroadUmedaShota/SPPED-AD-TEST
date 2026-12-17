@@ -60,7 +60,7 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
       if (input.type === 'radio') input.checked = false;
       else input.value = '';
     });
-    control.note.hidden = true;
+    control.updateLabel();
     updateSummary();
   }
 
@@ -87,24 +87,24 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
     const container = document.createElement('div');
     container.className = 'carryover-control';
     container.innerHTML = `
-      <div class="carryover-restored">
-        <span>前回の回答を引き継いでいます</span>
-        <button type="button" data-clear-carryover>解除</button>
-      </div>
-      <label><input type="checkbox" data-carryover autocomplete="off">次回の回答に引き継ぐ</label>
+      <label>
+        <input type="checkbox" data-carryover autocomplete="off">
+        <span></span>
+      </label>
     `;
-    const note = container.querySelector('.carryover-restored');
     const checkbox = container.querySelector('input');
+    const label = container.querySelector('span');
     const questionText = fieldset.querySelector('.accordion-header p').textContent;
-    checkbox.setAttribute('aria-label', `${questionText}を次回の回答に引き継ぐ`);
     checkbox.checked = selected.has(id);
-    note.hidden = !store.values.has(id);
-    const clearButton = note.querySelector('button');
-    clearButton.setAttribute('aria-label', `${questionText}の引き継ぎを解除`);
-    clearButton.addEventListener('click', () => {
-      release(id);
-      inputs[0].focus();
-    });
+    function updateLabel() {
+      const restored = store.values.has(id);
+      label.classList.toggle('carryover-restored', restored);
+      label.textContent = restored ? '前回の回答を引き継いでいます' : '次回の回答に引き継ぐ';
+      checkbox.setAttribute('aria-label', restored
+        ? `${questionText}、${label.textContent}。チェックを外すと引き継ぎを解除`
+        : `${questionText}を次回の回答に引き継ぐ`);
+    }
+    updateLabel();
     checkbox.addEventListener('change', event => {
       event.stopPropagation();
       if (checkbox.checked) selected.add(id);
@@ -118,7 +118,7 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
       container.appendChild(help);
     }
     fieldset.querySelector('.control-area').appendChild(container);
-    controls.set(id, { inputs, checkbox, note, container });
+    controls.set(id, { inputs, checkbox, updateLabel, container });
     if (store.values.has(id)) {
       const value = store.values.get(id);
       answers[id] = value;
