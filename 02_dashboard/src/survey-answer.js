@@ -409,6 +409,13 @@ function setupEventListeners() {
     if (DOMElements.submitSurveyButton) {
         DOMElements.submitSurveyButton.addEventListener('click', handleSubmit);
     }
+    if (state.carryover) {
+        // 試用中は名刺撮影・実情報の入力を既存のプレビュー案内に置き替える。
+        const explainPreview = () => showToast(t('surveyAnswer.previewFeatureDisabled'));
+        DOMElements.bizcardCameraButton?.addEventListener('click', explainPreview);
+        DOMElements.bizcardManualButton?.addEventListener('click', explainPreview);
+        return;
+    }
     const isPreview = new URLSearchParams(window.location.search).get('preview') === '1';
     if (DOMElements.bizcardCameraButton) {
         DOMElements.bizcardCameraButton.addEventListener('click', () => {

@@ -20,24 +20,18 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
   bar.className = 'trial-bar';
   bar.setAttribute('aria-label', '試用設定');
   bar.innerHTML = `
-    <div class="trial-toolbar">
-      <span class="trial-brand" role="img" aria-label="SPEED AD">
-        <img src="assets/svg/brand/speed-ad-emblem-color.svg" width="26" height="26" alt="">
-        <img src="assets/svg/brand/speed-ad-wordmark-horizontal-black.svg" height="14" alt="">
-      </span>
-      <details class="trial-settings">
-        <summary>試用メニュー</summary>
-        <div class="trial-controls">
-          <p class="trial-guide">社員コードに「00123456」を入力し、担当ブースを選びます。両方の「次回の回答に引き継ぐ」にチェックを付けて送信してください。</p>
-          <div class="trial-simulations"></div>
-          <p class="trial-label">入力をリセットして開始</p>
-          <div class="trial-starts"></div>
-        </div>
-      </details>
-    </div>
+    <details class="trial-settings">
+      <summary>試用メニュー</summary>
+      <div class="trial-controls">
+        <p class="trial-guide">社員コードに「00123456」を入力し、担当ブースを選びます。両方の「次回の回答に引き継ぐ」にチェックを付けて送信してください。</p>
+        <div class="trial-simulations"></div>
+        <p class="trial-label">入力をリセットして開始</p>
+        <div class="trial-starts"></div>
+      </div>
+    </details>
     <p class="trial-feedback" role="status" hidden></p>
   `;
-  document.body.prepend(bar);
+  document.body.appendChild(bar);
   const menu = bar.querySelector('.trial-settings');
   const status = bar.querySelector('.trial-feedback');
   const actions = bar.querySelector('.trial-simulations');

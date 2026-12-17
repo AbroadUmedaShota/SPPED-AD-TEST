@@ -2,7 +2,10 @@
 (() => {
   const surveyId = new URLSearchParams(window.location.search).get('surveyId');
   if (/^carryover_(demo|other|basic|off)$/.test(surveyId)) {
-    document.documentElement.classList.add('carryover-trial-page');
+    const styles = document.createElement('link');
+    styles.rel = 'stylesheet';
+    styles.href = 'src/ui/answerCarryoverAssets.css';
+    document.head.appendChild(styles);
     return;
   }
 
