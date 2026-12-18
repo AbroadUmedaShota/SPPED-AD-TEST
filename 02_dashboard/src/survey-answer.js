@@ -222,27 +222,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // プレビューでもバリデーション動作を確認できるよう手入力モーダルは有効化
                 DOMElements.bizcardManualButton.addEventListener('click', openManualInputModal);
             }
-        } else if (state.carryover) {
+        } else if (state.surveyData.mockAnswerCarryover) {
             // 試用では通常のドラフト・回答履歴を作成しない。
             document.body.classList.add('carryover-trial');
             DOMElements.surveyForm.autocomplete = 'off';
             DOMElements.surveyForm.addEventListener('submit', event => event.preventDefault());
             setupEventListeners();
             renderSurvey();
-            state.carryoverForm = setupCarryoverForm({
-                store: state.carryover,
-                form: DOMElements.surveyForm,
-                surveyId: state.surveyId,
-                answers: state.answers,
-            });
+            initCarryover();
             disablePullToRefresh();
         } else {
             setupEventListeners();
             await checkForDraft();
             renderSurvey();
-            if (state.draftToRestore) {
-                populateFormWithDraft();
-            }
+            initCarryover();
             startAutoSaveTimer();
             setupLeaveConfirmation();
             // setupHeaderScrollBehavior();
@@ -265,6 +258,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 // --- 初期化ヘルパー関数 ---
+
+function initCarryover() {
+    if (!state.carryover) return;
+    state.carryoverForm = setupCarryoverForm({
+        store: state.carryover,
+        form: DOMElements.surveyForm,
+        surveyId: state.surveyId,
+        answers: state.answers,
+        trial: Boolean(state.surveyData.mockAnswerCarryover),
+    });
+}
 
 function initializeParams() {
     const params = new URLSearchParams(window.location.search);
@@ -355,10 +359,9 @@ async function loadSurveyData() {
             throw new Error(formatMessage('ja', 'surveyAnswer.surveyNotFound', { surveyId: state.surveyId }));
         }
         state.surveyData = await response.json();
-        if (state.surveyData.mockAnswerCarryover) {
-            // 完了画面と同じ、型や選択肢を正規化する前の定義を照合する。
-            state.carryover = openAnswerCarryover(state.surveyId, state.surveyData);
-        }
+        // 完了画面と同じ、型や選択肢を正規化する前の定義を照合する。
+        const store = openAnswerCarryover(state.surveyId, state.surveyData);
+        if (store.definitions.size || state.surveyData.mockAnswerCarryover) state.carryover = store;
     }
 
     // データ構造の正規化
@@ -407,7 +410,7 @@ function setupEventListeners() {
     if (DOMElements.submitSurveyButton) {
         DOMElements.submitSurveyButton.addEventListener('click', handleSubmit);
     }
-    if (state.carryover) {
+    if (state.surveyData.mockAnswerCarryover) {
         // 試用中は名刺撮影・実情報の入力を既存のプレビュー案内に置き替える。
         const explainPreview = () => showToast(t('surveyAnswer.previewFeatureDisabled'));
         DOMElements.bizcardCameraButton?.addEventListener('click', explainPreview);
@@ -1253,16 +1256,25 @@ async function checkForDraft() {
             cancelText: t('surveyAnswer.draftRestore.startFresh'),
             onSave: () => {
                 try {
-                    state.answers = JSON.parse(draftData);
-                    state.draftToRestore = true;
+                    const draft = JSON.parse(draftData);
+                    // 下書きと異なる保持値を自動更新せず、下書きにない欄は維持する。
+                    for (const [id, value] of Object.entries(draft)) {
+                        if (state.answers[id] !== value) state.carryoverForm?.selected.delete(id);
+                    }
+                    state.answers = { ...state.answers, ...draft };
+                    populateFormWithDraft();
+                    state.carryoverForm?.renderPins();
                     showToast(t('surveyAnswer.draftRestore.restored'));
                     updateBizcardButtonState();
                 } catch (e) {
                     console.error('ドラフトの解析に失敗しました:', e);
                     localStorage.removeItem(draftKey);
+                } finally {
+                    DOMElements.draftRestoreModal.style.display = 'none';
                 }
             },
             onCancel: () => {
+                DOMElements.draftRestoreModal.style.display = 'none';
                 localStorage.removeItem(draftKey);
             }
         });
@@ -1413,7 +1425,7 @@ function createQuestionElement(question, index) {
                 field.type = 'text';
             }
             if (min > 0) field.minLength = min;
-            if (state.carryover && validation?.pattern) {
+            if (state.surveyData.mockAnswerCarryover && validation?.pattern) {
                 field.pattern = validation.pattern;
                 field.autocomplete = 'off';
             }
@@ -2158,6 +2170,7 @@ function setupPremiumFeatures() {
                 state.currentLanguage = normalizeLocale(newLang);
                 renderSurvey();
                 populateFormWithDraft();
+                state.carryoverForm?.renderPins();
                 showToast(t('surveyAnswer.switchedLocale', { locale: LANGUAGE_LABELS[state.currentLanguage] || state.currentLanguage }));
             }
         });
@@ -2198,7 +2211,7 @@ function validateField(questionId) {
         }
     }
 
-    if (state.carryover && question.type === 'free_answer') {
+    if (state.surveyData.mockAnswerCarryover && question.type === 'free_answer') {
         const input = fieldset.querySelector('input[type="text"]');
         if (input && input.pattern) {
             const warning = input.nextElementSibling;
@@ -2335,13 +2348,13 @@ async function handleSubmit() {
             surveyId: state.surveyId,
             submittedAt: new Date().toISOString(),
             answerLocale: getCurrentLocale(),
-            answers: state.answers,
+            answers: { ...state.answers },
         };
 
         // ダミーのアップロード処理
         await simulateUpload(finalAnswers);
 
-        if (state.carryover) {
+        if (state.surveyData.mockAnswerCarryover) {
             if (state.carryoverForm.takeFailure()) {
                 DOMElements.errorContainer.textContent = '送信に失敗しました。入力内容を確認して、もう一度送信してください。';
                 DOMElements.errorContainer.classList.remove('hidden');
@@ -2361,7 +2374,7 @@ async function handleSubmit() {
             }
             await state.carryover.saveSuccessfulAnswer(finalAnswers.answers, state.carryoverForm.selected);
             const params = new URLSearchParams({ surveyId: state.surveyId, answerLocale: getCurrentLocale() });
-            if (canAnswerAgain(state.surveyData)) params.set('continuous', 'true');
+            if (canAnswerAgain(state.surveyData, state.surveyId)) params.set('continuous', 'true');
             window.location.replace(`thankYouScreen.html?${params}`);
             return;
         }
@@ -2373,6 +2386,9 @@ async function handleSubmit() {
         // ドラフトを削除
         localStorage.removeItem(`survey_draft_${state.surveyId}_${state.sessionId}`);
         state.hasUnsavedChanges = false;
+        if (state.carryover) {
+            await state.carryover.saveSuccessfulAnswer(finalAnswers.answers, state.carryoverForm.selected);
+        }
 
         // サンクス画面へ遷移
         const thankYouSettings = state.surveyData.thankYouScreenSettings || state.surveyData.settings?.thankYouScreen || {};
@@ -2406,7 +2422,7 @@ async function handleSubmit() {
         let thankYouUrl = thankYouSettings.url || 'thankYouScreen.html';
         thankYouUrl += `?surveyId=${state.surveyId}`;
         thankYouUrl += `&answerLocale=${encodeURIComponent(getCurrentLocale())}`;
-        if (canAnswerAgain(state.surveyData)) {
+        if (canAnswerAgain(state.surveyData, state.surveyId)) {
             thankYouUrl += '&continuous=true';
         }
         window.location.href = thankYouUrl;

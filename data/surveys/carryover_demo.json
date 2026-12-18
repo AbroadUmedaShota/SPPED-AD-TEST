@@ -11,12 +11,7 @@
     "allowContinuousAnswer": true,
     "thankYouMessage": "試用画面での回答が完了しました。"
   },
-  "mockAnswerCarryover": {
-    "questionIds": [
-      "employee",
-      "booth"
-    ]
-  },
+  "mockAnswerCarryover": true,
   "questions": [
     {
       "id": "employee",
@@ -53,6 +48,20 @@
           "text": "Cブース"
         }
       ]
+    },
+    {
+      "id": "memo",
+      "type": "free_answer",
+      "text": "メモ",
+      "required": false,
+      "meta": {
+        "validation": {
+          "text": {
+            "multiline": true,
+            "maxLength": 500
+          }
+        }
+      }
     },
     {
       "id": "purpose",

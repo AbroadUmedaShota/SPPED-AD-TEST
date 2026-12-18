@@ -1,71 +1,72 @@
-.carryover-trial .carryover-message:empty,
-.carryover-trial .carryover-summary[hidden] {
-  display: none;
+#survey-form .accordion-header .answer-pin {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: -8px 1px -8px -12px;
+  color: #6b7280;
+  border-radius: 50%;
+  touch-action: manipulation;
 }
 
-.carryover-trial .carryover-message:not(:empty) {
-  margin: 16px 0;
-  padding: 8px 14px;
-  border-radius: 9px;
-  line-height: 1.5;
+#survey-form .answer-pin svg {
+  width: 22px;
+  height: 22px;
+}
+
+#survey-form .answer-pin[aria-pressed='true'] {
+  color: #2563eb;
+}
+
+#survey-form .answer-pin[aria-pressed='true'] path:first-child {
+  fill: currentColor;
+}
+
+#survey-form .answer-pin:focus-visible {
+  outline: 2px solid #2563eb;
+}
+
+#carryover-choices {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 4px;
+  color: #374151;
   font-size: 14px;
-  color: #694300;
-  background: #fff5d9;
 }
 
-.carryover-trial .carryover-summary {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin: -10px 0 4px;
-  color: #526783;
-  font-size: 13px;
+#carryover-choices legend {
+  margin-bottom: 4px;
+  font-weight: 600;
 }
 
-.carryover-trial #clear-all-carryover {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: #175799;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.carryover-trial #clear-all-carryover:hover {
-  color: #103869;
-}
-
-.carryover-trial .control-area > .carryover-control {
-  margin-top: 4px;
-}
-
-.carryover-trial .carryover-control label {
-  display: flex;
+#carryover-choices label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1.15fr);
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  color: #4b5563;
-  font-size: 14px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.carryover-trial .carryover-control input {
-  flex: 0 0 17px;
-  width: 17px;
-  height: 17px;
+#carryover-choices label + label {
+  border-top: 1px solid #e5e7eb;
+}
+
+#carryover-choices input {
+  width: 18px;
+  height: 18px;
   margin: 0;
+  border-radius: 4px;
+  color: #2563eb;
 }
 
-.carryover-trial .carryover-control p {
-  color: #4b5563;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-@media (max-width: 350px) {
-  .carryover-trial .carryover-control label {
-    font-size: 13px;
-  }
+#carryover-choices strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: pre-wrap;
+  color: #111827;
 }

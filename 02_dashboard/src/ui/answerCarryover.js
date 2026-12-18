@@ -1,12 +1,5 @@
+import { formatMessage, resolveLocalizedValue } from '../services/i18n/messages.js';
 import { setupCarryoverTrial } from './answerCarryoverTrial.js';
-
-function statusLine(parent, before) {
-  const line = document.createElement('p');
-  line.className = 'carryover-message';
-  line.setAttribute('role', 'status');
-  parent.insertBefore(line, before);
-  return line;
-}
 
 function watchChanges(store, onChange) {
   let timer;
@@ -27,128 +20,104 @@ function watchChanges(store, onChange) {
   return check;
 }
 
-const storageNotice = '一時保存を利用できません。引き継ぎなしで回答できます。';
+function textField(form, id) {
+  const field = form.elements.namedItem(String(id));
+  return field?.matches?.('input[type="text"], textarea') ? field : null;
+}
 
-export function setupCarryoverForm({ store, form, surveyId, answers }) {
-  const selected = new Set(store.values.keys());
-  const controls = new Map();
-  const status = statusLine(form.parentNode, form);
+export function setupCarryoverForm({ store, form, surveyId, answers, trial }) {
+  const selected = new Set();
+  const pins = new Map();
   let failNextSubmission = false;
 
-  const summary = document.createElement('div');
-  summary.className = 'carryover-summary';
-  summary.innerHTML = `
-    <span></span>
-    <button id="clear-all-carryover" type="button">すべて解除</button>
-  `;
-  form.before(summary);
-
-  function updateSummary() {
-    const count = Array.from(selected).filter(id => store.values.has(id)).length;
-    summary.hidden = !count;
-    summary.querySelector('span').textContent = `本日使用中 ${count}件`;
+  // 初回だけ復元する。現在の入力と、既に復元された下書きを優先する。
+  for (const [id, value] of store.values) {
+    const field = textField(form, id);
+    if (!field) continue;
+    if (!Object.hasOwn(answers, id)) answers[id] = field.value || value;
+    if (!field.value) field.value = answers[id] ?? '';
+    if (field.value === value && answers[id] === value) selected.add(id);
   }
 
-  // 保持の解除・更新では、今回の回答と編集中の入力欄には触れない。
-  function deselect(id) {
-    selected.delete(id);
-    const checkbox = controls.get(id);
-    if (checkbox) checkbox.checked = false;
-  }
-
-  function clearSelection() {
-    for (const id of selected) deselect(id);
-    updateSummary();
-  }
-
-  function disableStorage() {
-    store.disable();
-    clearSelection();
-    for (const checkbox of controls.values()) checkbox.closest('.carryover-control').remove();
-    status.textContent = storageNotice;
-  }
-
-  function clearAll() {
-    store.clear();
-    clearSelection();
-    if (!store.available) disableStorage();
-    else status.textContent = '保存をすべて解除しました。今回の入力は残ります。';
-  }
-
-  for (const id of store.definitions.keys()) {
-    const inputs = Array.from(form.elements).filter(input => input.name === id);
-    const fieldset = inputs[0]?.closest('fieldset');
-    if (!fieldset || !store.available) continue;
-    const container = document.createElement('div');
-    container.className = 'carryover-control';
-    container.innerHTML = `
-      <label>
-        <input type="checkbox" data-carryover autocomplete="off">
-        <span>次回も使用する</span>
-      </label>
-    `;
-    const checkbox = container.querySelector('input');
-    const questionText = fieldset.querySelector('.accordion-header p').textContent;
-    checkbox.checked = selected.has(id);
-    checkbox.setAttribute('aria-label', `${questionText}を次回も使用する`);
-    checkbox.addEventListener('change', event => {
-      event.stopPropagation();
-      const checked = checkbox.checked;
-      checkExpiry();
-      if (!store.available) return;
-      status.textContent = '';
-      if (checked) {
-        selected.add(id);
-        checkbox.checked = true;
-      } else {
-        deselect(id);
-        store.remove(id);
-        if (!store.available) disableStorage();
-      }
-      updateSummary();
-    });
-    if (inputs[0].type !== 'radio') {
-      const help = document.createElement('p');
-      help.id = `carryover-help-${id}`;
-      help.textContent = '氏名・連絡先など、来場者ごとに変わる情報は引き継がないでください';
-      checkbox.setAttribute('aria-describedby', help.id);
-      container.appendChild(help);
-    }
-    fieldset.querySelector('.control-area').appendChild(container);
-    controls.set(id, checkbox);
-    if (store.values.has(id)) {
-      const value = store.values.get(id);
-      answers[id] = value;
-      inputs.forEach(input => {
-        if (input.type === 'radio') input.checked = input.value === value;
-        else input.value = value;
-      });
+  function syncPins() {
+    for (const [id, pin] of pins) {
+      if (!store.available) pin.remove();
+      else pin.setAttribute('aria-pressed', String(selected.has(id)));
     }
   }
 
-  summary.querySelector('button').addEventListener('click', clearAll);
+  // 別タブで更新・解除された設問は現在の値を残し、自動更新から外す。
   const checkExpiry = watchChanges(store, ({ changed, expired }) => {
-    if (!store.available) {
-      disableStorage();
-      return;
-    }
-    if (expired) {
-      clearSelection();
-      status.textContent = '日付が変わったため、前日の保存を解除しました。';
-    } else if (changed.length) {
-      for (const id of changed) deselect(id);
-      status.textContent = '別のタブで保存内容が変わりました。今回の入力は残ります。';
-    }
-    updateSummary();
+    if (expired || !store.available) selected.clear();
+    for (const id of changed) selected.delete(id);
+    syncPins();
   });
-  setupCarryoverTrial({
-    surveyId, page: 'answer', expire: clearAll, disableStorage,
-    failNext() { failNextSubmission = true; },
-  });
+
+  function renderPins() {
+    for (const pin of pins.values()) pin.remove();
+    pins.clear();
+    if (!store.available) return;
+
+    const action = formatMessage(document.documentElement.lang, 'surveyAnswer.carryoverPin');
+    for (const id of store.definitions.keys()) {
+      const header = textField(form, id)?.closest('fieldset')?.querySelector('.accordion-header');
+      const number = header?.querySelector('.flex > span:first-child');
+      if (!number) continue;
+      const pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = 'answer-pin';
+      pin.dataset.carryover = id;
+      pin.setAttribute('aria-label', `${header.querySelector('p').textContent} ${action}`);
+      pin.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g transform="rotate(38 12 12)">
+            <path d="M7 3h10v2l-1.5 1.5v5l2.5 2V15H6v-1.5l2.5-2v-5L7 5Z"/>
+            <path d="M12 15v7"/>
+          </g>
+        </svg>
+      `;
+      pin.addEventListener('click', event => {
+        event.stopPropagation();
+        const wasSelected = selected.has(id);
+        checkExpiry();
+        if (!store.available || wasSelected !== selected.has(id)) return;
+        if (wasSelected) {
+          selected.delete(id);
+          store.setSelected(id, '', false);
+        } else {
+          selected.add(id);
+        }
+        syncPins();
+      });
+      number.after(pin);
+      pins.set(id, pin);
+    }
+    syncPins();
+  }
+
+  renderPins();
+  if (trial) {
+    setupCarryoverTrial({
+      surveyId,
+      page: 'answer',
+      expire() {
+        store.clear();
+        selected.clear();
+        syncPins();
+      },
+      disableStorage() {
+        store.disable();
+        checkExpiry();
+      },
+      failNext() { failNextSubmission = true; },
+    });
+  }
 
   return {
     checkExpiry,
     selected,
+    renderPins,
     takeFailure() {
       const fail = failNextSubmission;
       failNextSubmission = false;
@@ -157,7 +126,60 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
   };
 }
 
-export function setupCarryoverCompletion({ store, surveyId }) {
-  watchChanges(store, () => {});
-  setupCarryoverTrial({ surveyId, page: 'complete', expire: store.clear });
+export function setupCarryoverCompletion({ store, surveyId, survey, button, isContinuous, sample }) {
+  const candidates = sample
+    ? new Map([['employee', '00123456'], ['memo', '展示会受付']])
+    : store.takeSubmittedAnswers();
+  const group = document.createElement('fieldset');
+  group.id = 'carryover-choices';
+  const locale = document.documentElement.lang;
+  const legend = document.createElement('legend');
+  legend.textContent = formatMessage(locale, 'thankYouScreen.carryoverTitle');
+  group.append(legend);
+  const controls = new Map();
+
+  for (const [id, value] of candidates) {
+    if (!store.definitions.has(id)) continue;
+    const question = (survey.questions || survey.details || []).find(item => String(item.id) === String(id));
+    if (!question) continue;
+
+    const label = document.createElement('label');
+    label.innerHTML = '<input type="checkbox" autocomplete="off"><span></span><strong></strong>';
+    const checkbox = label.querySelector('input');
+    checkbox.dataset.carryover = id;
+    label.querySelector('span').textContent = resolveLocalizedValue(question.text || question.title, locale);
+    label.querySelector('strong').textContent = value;
+    checkbox.addEventListener('change', () => {
+      const checked = checkbox.checked;
+      checkExpiry();
+      if (!group.isConnected) return;
+      store.setSelected(id, value, checked);
+      syncSelection();
+    });
+    controls.set(id, checkbox);
+    group.append(label);
+  }
+  if (isContinuous && store.available && controls.size) button.before(group);
+
+  function syncSelection() {
+    if (!store.available) group.remove();
+    for (const [id, checkbox] of controls) {
+      checkbox.checked = store.values.get(id) === candidates.get(id);
+    }
+  }
+
+  const checkExpiry = watchChanges(store, ({ expired }) => {
+    if (expired) group.remove();
+    else syncSelection();
+  });
+  if (survey.mockAnswerCarryover) {
+    setupCarryoverTrial({
+      surveyId,
+      page: 'complete',
+      expire() {
+        store.clear();
+        group.remove();
+      },
+    });
+  }
 }

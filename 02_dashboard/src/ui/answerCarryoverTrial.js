@@ -23,7 +23,7 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
     <details class="trial-settings">
       <summary>試用メニュー</summary>
       <div class="trial-controls">
-        <p class="trial-guide">社員コードに「00123456」を入力し、担当ブースを選びます。両方の「次回も使用する」にチェックを付けて送信してください。同じブラウザでこのアンケートを開くと、別のタブでも当日中（日本時間）は入力内容を使えます。</p>
+        <p class="trial-guide">社員コード「00123456」を入力して設問番号横のピンを押し、メモも入力して送信します。完了画面でメモを追加できます。選んだ自由記入欄は、同じブラウザでこのアンケートを開くと別のタブでも当日中（日本時間）は復元されます。</p>
         <div class="trial-simulations"></div>
         <p class="trial-label">アンケートを開く</p>
         <div class="trial-starts"></div>
