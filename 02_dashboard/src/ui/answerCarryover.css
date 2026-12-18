@@ -70,3 +70,17 @@
   white-space: pre-wrap;
   color: #111827;
 }
+
+#carryover-choices strong img {
+  margin-left: auto;
+  width: 100%;
+  height: 56px;
+  object-fit: contain;
+  object-position: right;
+}
+
+#continuous-answer-container [role="status"] {
+  margin-top: 8px;
+  color: #9a3412;
+  font-size: 14px;
+}

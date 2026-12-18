@@ -4,7 +4,8 @@
  */
 
 import { resolveDashboardDataPath } from './utils.js';
-import { canAnswerAgain, openAnswerCarryover } from './services/answerCarryover.js';
+import { normalizeQuestion } from './services/answerQuestion.js';
+import { canAnswerAgain, openAnswerCarryover, sameAnswer } from './services/answerCarryover.js';
 import { setupCarryoverForm } from './ui/answerCarryover.js';
 import {
     LANGUAGE_LABELS,
@@ -23,6 +24,7 @@ const state = {
     draftExists: false,
     sessionId: `session_${Date.now()}`,
     isSubmitting: false,
+    pendingImageReads: 0,
     idleTimer: null,
     isIdle: false,
     currentLanguage: '',
@@ -280,71 +282,6 @@ function initializeParams() {
     state.currentLanguage = normalizeLocale(params.get('answerLocale') || '');
 }
 
-function normalizeQuestion(rawQuestion, index) {
-    const rawType = String(rawQuestion.type).toLowerCase();
-    const type = normalizeQuestionType(rawQuestion.type);
-    const isMatrix = (type === 'matrix_sa' || type === 'matrix_ma');
-    const options = (type === 'single_answer' || type === 'multi_answer' || type === 'dropdown')
-        ? normalizeOptions(rawQuestion.options || rawQuestion.choices, rawQuestion.id || `q${index}`)
-        : [];
-
-    // マトリクス設問: columns が無い場合は options をカラムとして使用
-    const columns = isMatrix
-        ? normalizeOptions(rawQuestion.columns || rawQuestion.options || [], rawQuestion.id || `q${index}`)
-        : (rawQuestion.columns || []);
-
-    const meta = { ...rawQuestion.meta };
-    // 旧 "time" タイプは date_time に正規化されるが、時刻のみ表示にする
-    if (rawType === 'time' && !meta.dateTimeConfig) {
-        meta.dateTimeConfig = { inputMode: 'time' };
-    }
-    // 旧 "date" タイプも日付のみ表示にする
-    if (rawType === 'date' && !meta.dateTimeConfig) {
-        meta.dateTimeConfig = { inputMode: 'date' };
-    }
-
-    return {
-        ...rawQuestion,
-        id: rawQuestion.id || `q${index}`,
-        type: type,
-        text: rawQuestion.text || rawQuestion.title,
-        required: rawQuestion.required || rawQuestion.isRequired || false,
-        options: options,
-        columns: columns,
-        rows: rawQuestion.rows || [],
-        meta: meta,
-    };
-}
-
-function normalizeQuestionType(type) {
-    const t = String(type).toLowerCase();
-    if (t.includes('single') || t.includes('radio')) return 'single_answer';
-    if (t.includes('multi') || t.includes('check')) return 'multi_answer';
-    if (t.includes('free') || t.includes('text')) return 'free_answer';
-    if (t.includes('number')) return 'number_answer';
-    if (t.includes('date') || t === 'time') return 'date_time';
-    if (t.includes('image')) return 'image_upload';
-    if (t.includes('dropdown')) return 'dropdown';
-    if (t.includes('matrix_sa')) return 'matrix_sa';
-    if (t.includes('matrix_ma')) return 'matrix_ma';
-    if (t.includes('handwriting')) return 'handwriting_space';
-    if (t.includes('explanation')) return 'explanation_card';
-    return type;
-}
-
-function normalizeOptions(options, questionId) {
-    return (options || []).map((option, index) => {
-        if (typeof option === 'string') {
-            return { text: option, value: option };
-        }
-        return {
-            ...option,
-            text: option.text || option.label,
-            value: option.value || option.text || option.label,
-        };
-    });
-}
-
 async function loadSurveyData() {
     if (state.isPreviewMode) {
         const previewJson = localStorage.getItem('surveyPreviewData');
@@ -361,7 +298,11 @@ async function loadSurveyData() {
         state.surveyData = await response.json();
         // 完了画面と同じ、型や選択肢を正規化する前の定義を照合する。
         const store = openAnswerCarryover(state.surveyId, state.surveyData);
-        if (store.definitions.size || state.surveyData.mockAnswerCarryover) state.carryover = store;
+        if (store.definitions.size || state.surveyData.mockAnswerCarryover) {
+            state.carryover = store;
+            // 初回の描画前だけ読み込む。下書きや入力途中の回答は後から上書きしない。
+            state.answers = { ...Object.fromEntries(store.values), ...state.answers };
+        }
     }
 
     // データ構造の正規化
@@ -1259,10 +1200,10 @@ async function checkForDraft() {
                     const draft = JSON.parse(draftData);
                     // 下書きと異なる保持値を自動更新せず、下書きにない欄は維持する。
                     for (const [id, value] of Object.entries(draft)) {
-                        if (state.answers[id] !== value) state.carryoverForm?.selected.delete(id);
+                        if (!sameAnswer(state.answers[id], value)) state.carryoverForm?.selected.delete(id);
                     }
                     state.answers = { ...state.answers, ...draft };
-                    populateFormWithDraft();
+                    populateFormWithAnswers();
                     state.carryoverForm?.renderPins();
                     showToast(t('surveyAnswer.draftRestore.restored'));
                     updateBizcardButtonState();
@@ -1281,49 +1222,68 @@ async function checkForDraft() {
     }
 }
 
-function populateFormWithDraft() {
-    if (!state.answers) return;
+function updateMultiLimit(container, maxSelections) {
+    if (!(maxSelections > 0)) return;
+    const full = container.querySelectorAll('input:checked').length >= maxSelections;
+    container.querySelectorAll('input[type="checkbox"]').forEach(input => {
+        input.disabled = full && !input.checked;
+    });
+}
 
-    Object.keys(state.answers).forEach(questionId => {
-        const answer = state.answers[questionId];
-        const question = state.surveyData.questions.find(q => q.id === questionId);
-        if (!question) return;
+function updateRatingStyle(container) {
+    // peer-checked CSS のフォールバック。復元時にも現在の選択を反映する。
+    container.querySelectorAll('label').forEach(label => {
+        const selected = label.querySelector('input').checked;
+        const circle = label.querySelector('span');
+        for (const name of ['border-gray-400', 'text-gray-600']) circle.classList.toggle(name, !selected);
+        for (const name of ['border-primary', 'bg-primary', 'text-white']) circle.classList.toggle(name, selected);
+    });
+}
 
-        const elements = document.getElementsByName(questionId);
-        
-        const type = question.type;
+function showAnswerImage(container, dataUrl) {
+    const preview = container.querySelector('.image-preview');
+    const image = preview.querySelector('img');
+    preview.hidden = !dataUrl;
+    if (dataUrl) image.src = dataUrl;
+    else image.removeAttribute('src');
+}
 
+// 初回表示・下書き復元・言語変更で共用する。復元を新しい入力として扱わない。
+function populateFormWithAnswers() {
+    DOMElements.surveyForm.querySelectorAll('fieldset[data-question-id]').forEach((card, index) => {
+        const { id, type, meta } = state.surveyData.questions[index];
+        if (!Object.hasOwn(state.answers, id)) return;
+        const answer = state.answers[id];
         if (type === 'date_time') {
-            const [datePart, timePart] = (answer || '').split('T');
-            const dateInput = document.querySelector(`input[name=\"${questionId}_date\"]`);
-            const timeInput = document.querySelector(`input[name=\"${questionId}_time\"]`);
-            if (dateInput) dateInput.value = datePart || '';
-            if (timeInput) timeInput.value = timePart || '';
+            const [first, second] = (answer || '').split('T');
+            const timeOnly = first.includes(':');
+            const date = card.querySelector('input[type="date"]');
+            const time = card.querySelector('input[type="time"]');
+            if (date) date.value = timeOnly ? '' : first;
+            if (time) time.value = timeOnly ? first : second || '';
         } else if (type === 'handwriting_space') {
-            // 復元は canvas 初期化側と同一経路に集約（コントローラ未登録なら
-            // 初期化処理の末尾が state.answers を読んで復元するため no-op でよい）
-            handwritingControllers.get(questionId)?.restoreFromDataUrl(answer);
-        } else if (elements.length > 0) { // elements を使う他のタイプ
-            if (elements[0].type === 'radio') {
-                elements.forEach(el => {
-                    if (el.value === answer) {
-                        el.checked = true;
-                        el.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
+            // 初回はキャンバス初期化時に反映する。
+            handwritingControllers.get(id)?.restoreFromDataUrl(answer);
+        } else if (type === 'image_upload') {
+            showAnswerImage(card, answer);
+        } else if (type === 'matrix_sa' || type === 'matrix_ma') {
+            card.querySelectorAll('tbody tr').forEach((row, rowIndex) => {
+                row.querySelectorAll('input').forEach(input => {
+                    input.checked = answer[rowIndex]?.includes(input.value) ?? false;
                 });
-            } else if (elements[0].type === 'checkbox') {
-                const answerArray = Array.isArray(answer) ? answer : [answer];
-                elements.forEach(el => {
-                    if (answerArray.includes(el.value)) {
-                        el.checked = true;
-                    }
-                });
-            } else { // textarea, select-one, number, etc.
-                elements[0].value = answer;
-            }
+            });
+        } else if (['single_answer', 'multi_answer', 'rating_scale'].includes(type)) {
+            const values = Array.isArray(answer) ? answer : [answer];
+            card.querySelectorAll('input').forEach(input => {
+                input.checked = values.includes(input.value);
+            });
+            if (type === 'multi_answer') updateMultiLimit(card, meta.maxSelections);
+            if (type === 'rating_scale') updateRatingStyle(card.querySelector('.control-area'));
+        } else {
+            const field = card.querySelector('textarea, input, select');
+            if (field) field.value = answer ?? '';
         }
     });
-    console.log('フォームにドラフトを反映しました。');
 }
 
 function startAutoSaveTimer() {
@@ -1337,6 +1297,7 @@ function renderSurvey() {
     renderHeader();
     renderSurveyTitle();
     renderQuestions();
+    populateFormWithAnswers();
     updateDynamicColors('#FFFFFF'); // スタイルを再適用
 }
 
@@ -1388,6 +1349,13 @@ function createQuestionElement(question, index) {
     
     const contentDiv = document.createElement('div');
     contentDiv.className = 'question-content';
+
+    // 試用の説明カードには入力欄がないため、開閉見出しを重ねず本文だけ表示する。
+    if (state.surveyData.mockAnswerCarryover && question.type === 'explanation_card') {
+        contentDiv.textContent = resolveSurveyText(question.text);
+        fieldset.appendChild(contentDiv);
+        return fieldset;
+    }
 
     contentDiv.innerHTML = `
         <div class="accordion-header flex justify-between items-start cursor-pointer mb-4" data-state="open">
@@ -1457,49 +1425,29 @@ function createQuestionElement(question, index) {
             break;
         }
         case 'single_answer':
-            question.options.forEach(opt => {
-                controlArea.innerHTML += `
-                    <div class="flex items-center gap-3">
-                        <input type="radio" id="${question.id}-${opt.value}" name="${question.id}" value="${opt.value}" class="form-radio text-primary w-5 h-5 shrink-0">
-                        <label for="${question.id}-${opt.value}" class="flex-1 min-h-[44px] flex items-center py-2 cursor-pointer">${resolveSurveyText(opt.text)}</label>
-                    </div>`;
-            });
-            break;
-        case 'multi_answer':
-            const maxSelections = question.meta?.maxSelections;
+        case 'multi_answer': {
+            const multiple = question.type === 'multi_answer';
             question.options.forEach(opt => {
                 const div = document.createElement('div');
                 div.className = 'flex items-center gap-3';
                 const input = document.createElement('input');
-                input.type = 'checkbox';
+                input.type = multiple ? 'checkbox' : 'radio';
                 input.id = `${question.id}-${opt.value}`;
                 input.name = question.id;
                 input.value = opt.value;
-                input.className = 'form-checkbox text-primary w-5 h-5 shrink-0';
+                input.className = `form-${input.type} text-primary w-5 h-5 shrink-0`;
                 const label = document.createElement('label');
                 label.htmlFor = input.id;
                 label.className = 'flex-1 min-h-[44px] flex items-center py-2 cursor-pointer';
                 label.textContent = resolveSurveyText(opt.text);
-                div.appendChild(input);
-                div.appendChild(label);
+                div.append(input, label);
                 controlArea.appendChild(div);
             });
-
-            if (maxSelections > 0) {
-                controlArea.addEventListener('change', (e) => {
-                    if (e.target.type === 'checkbox') {
-                        const checkedCheckboxes = controlArea.querySelectorAll('input[type="checkbox"]:checked');
-                        const uncheckedCheckboxes = controlArea.querySelectorAll('input[type="checkbox"]:not(:checked)');
-                        
-                        if (checkedCheckboxes.length >= maxSelections) {
-                            uncheckedCheckboxes.forEach(cb => cb.disabled = true);
-                        } else {
-                            uncheckedCheckboxes.forEach(cb => cb.disabled = false);
-                        }
-                    }
-                });
+            if (multiple) {
+                controlArea.addEventListener('change', () => updateMultiLimit(controlArea, question.meta.maxSelections));
             }
             break;
+        }
         case 'number_answer':
             controlArea.innerHTML = `<input type="number" name="${question.id}" class="w-full rounded-md border-gray-300 shadow-sm" min="${question.min}" max="${question.max}" step="${question.step || 1}">`;
             break;
@@ -1524,37 +1472,48 @@ function createQuestionElement(question, index) {
               </div>
             `;
             break;
-        case 'dropdown':
-            let optionsHTML = '';
-            question.options.forEach(opt => {
-                optionsHTML += `<option value="${opt.value}">${resolveSurveyText(opt.text)}</option>`;
-            });
-            controlArea.innerHTML = `<select name="${question.id}" class="w-full rounded-md border-gray-300 shadow-sm">${optionsHTML}</select>`;
+        case 'dropdown': {
+            const select = document.createElement('select');
+            select.name = question.id;
+            select.className = 'w-full rounded-md border-gray-300 shadow-sm';
+            select.add(new Option(t('surveyAnswer.chooseOption'), ''));
+            question.options.forEach(opt => select.add(new Option(resolveSurveyText(opt.text), opt.value)));
+            controlArea.appendChild(select);
             break;
+        }
         case 'matrix_sa':
-        case 'matrix_ma':
+        case 'matrix_ma': {
             const isSingleAnswer = question.type === 'matrix_sa';
-            let tableHTML = '<div class="overflow-x-auto"><table class="min-w-full border-collapse border border-outline-variant"><thead><tr><th class="border border-outline-variant p-2 bg-surface-container"></th>';
-            question.columns.forEach(col => {
-                tableHTML += `<th class="border border-outline-variant p-2 bg-surface-container text-sm font-medium">${resolveSurveyText(col.text)}</th>`;
-            });
-            tableHTML += '</tr></thead><tbody>';
-            question.rows.forEach(row => {
-                tableHTML += `<tr><td class="border border-outline-variant p-2 text-sm font-medium">${resolveSurveyText(row.text)}</td>`;
+            controlArea.innerHTML = '<div class="overflow-x-auto"><table class="min-w-full border-collapse border border-outline-variant"><thead><tr></tr></thead><tbody></tbody></table></div>';
+            const header = controlArea.querySelector('thead tr');
+            const body = controlArea.querySelector('tbody');
+            for (const label of ['', ...question.columns.map(col => resolveSurveyText(col.text))]) {
+                const cell = document.createElement('th');
+                cell.className = 'border border-outline-variant p-2 bg-surface-container text-sm font-medium';
+                cell.textContent = label;
+                header.appendChild(cell);
+            }
+            question.rows.forEach((row, rowIndex) => {
+                const line = body.insertRow();
+                const rowHeading = line.insertCell();
+                rowHeading.className = 'border border-outline-variant p-2 text-sm font-medium';
+                rowHeading.textContent = resolveSurveyText(row.text ?? row.label ?? row);
+                const rowId = `${question.id}-${row.id ?? rowIndex}`;
                 question.columns.forEach(col => {
-                    const inputType = isSingleAnswer ? 'radio' : 'checkbox';
-                    const colId = col.id || col.value;
-                    const name = isSingleAnswer ? `${question.id}-${row.id}` : `${question.id}-${row.id}-${colId}`;
-                    const id = `${question.id}-${row.id}-${colId}`;
-                    tableHTML += '<td class="border border-outline-variant p-2 text-center">';
-                    tableHTML += `<input type="${inputType}" id="${id}" name="${name}" value="${col.value}" class="form-${inputType} text-primary">`;
-                    tableHTML += '</td>';
+                    const cell = line.insertCell();
+                    cell.className = 'border border-outline-variant p-2 text-center';
+                    const input = document.createElement('input');
+                    input.type = isSingleAnswer ? 'radio' : 'checkbox';
+                    input.id = `${rowId}-${col.id ?? col.value}`;
+                    input.name = isSingleAnswer ? rowId : input.id;
+                    input.value = col.value;
+                    input.className = `form-${input.type} text-primary`;
+                    input.setAttribute('aria-label', `${rowHeading.textContent} ${resolveSurveyText(col.text)}`);
+                    cell.appendChild(input);
                 });
-                tableHTML += '</tr>';
             });
-            tableHTML += '</tbody></table></div>';
-            controlArea.innerHTML = tableHTML;
             break;
+        }
         case 'rating_scale': {
             const rsCfg = question.meta?.ratingScaleConfig || {};
             const rsPoints = rsCfg.points || 5;
@@ -1593,24 +1552,9 @@ function createQuestionElement(question, index) {
 
                 label.append(radio, circle);
 
-                // peer-checked CSS がネイティブで動かない場合のフォールバック（JS制御）
-                radio.addEventListener('change', () => {
-                    rsRadioGroup.querySelectorAll('label').forEach(lbl => {
-                        const r = lbl.querySelector('input[type="radio"]');
-                        const c = lbl.querySelector('span');
-                        if (!c) return;
-                        if (r && r.checked) {
-                            c.classList.remove('border-gray-400', 'text-gray-600');
-                            c.classList.add('border-primary', 'bg-primary', 'text-white');
-                        } else {
-                            c.classList.add('border-gray-400', 'text-gray-600');
-                            c.classList.remove('border-primary', 'bg-primary', 'text-white');
-                        }
-                    });
-                });
-
                 rsRadioGroup.appendChild(label);
             }
+            rsRadioGroup.addEventListener('change', () => updateRatingStyle(rsRadioGroup));
             // 中間ラベル: 数字の上側・中央に配置してコンパクトにする
             if (rsShowMid && rsMidLabel) {
                 const rsMidRow = document.createElement('div');
@@ -1710,7 +1654,7 @@ function createQuestionElement(question, index) {
             // setTimeoutを使用して、DOMがレンダリングされた後にCanvasの初期化を行う
             setTimeout(() => {
                 const canvas = document.getElementById(canvasId);
-                if (!canvas) return;
+                if (!canvas || !controlArea.contains(canvas)) return;
                 const ctx = canvas.getContext('2d');
 
                 // 描画状態
@@ -1761,6 +1705,7 @@ function createQuestionElement(question, index) {
                 // 履歴管理
                 let history = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
                 let historyIndex = 0;
+                let restoreVersion = 0;
 
                 // --- 関数定義 ---
 
@@ -1774,6 +1719,16 @@ function createQuestionElement(question, index) {
                 function updateHistoryButtons() {
                     undoBtn.disabled = historyIndex <= 0;
                     redoBtn.disabled = historyIndex >= history.length - 1;
+                }
+
+                function updateDrawingAnswer() {
+                    restoreVersion++;
+                    // 全消去、取り消し、消しゴムで透明になった画像を回答として残さない。
+                    const pixels = new Uint32Array(history[historyIndex].data.buffer);
+                    if (pixels.some(pixel => pixel !== 0)) state.answers[question.id] = canvas.toDataURL();
+                    else delete state.answers[question.id];
+                    state.hasUnsavedChanges = true;
+                    validateField(question.id);
                 }
 
                 function pushHistory({ markDirty = true } = {}) {
@@ -1790,9 +1745,8 @@ function createQuestionElement(question, index) {
                     }
                     updateHistoryButtons();
 
-                    // stateを更新して自動保存をトリガー
-                    state.answers[question.id] = canvas.toDataURL();
-                    if (markDirty) state.hasUnsavedChanges = true;
+                    // 復元・リサイズだけでは、保存済みの画像を再エンコードしない。
+                    if (markDirty) updateDrawingAnswer();
                 }
 
                 function restoreState(index) {
@@ -1801,23 +1755,24 @@ function createQuestionElement(question, index) {
                     historyIndex = index;
                     updateHistoryButtons();
 
-                    // stateを更新
-                    state.answers[question.id] = canvas.toDataURL();
-                    state.hasUnsavedChanges = true;
+                    updateDrawingAnswer();
                 }
 
                 // ドラフト・言語切替からの復元。宛先サイズを指定して dpr・幅の違いを吸収し、
                 // 復元結果を履歴の起点として積む（積まないと直後の undo で全消去される）
-                function restoreFromDataUrl(dataUrl, { markDirty = false } = {}) {
+                function restoreFromDataUrl(dataUrl) {
                     if (!dataUrl) return;
+                    const version = ++restoreVersion;
                     const img = new Image();
                     img.onload = () => {
+                        if (version !== restoreVersion || drawing || !canvas.isConnected) return;
                         ctx.save();
                         ctx.setTransform(1, 0, 0, 1, 0, 0);
                         ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        ctx.globalCompositeOperation = 'source-over';
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                         ctx.restore();
-                        ctx.drawImage(img, 0, 0, cssWidth, cssHeight);
-                        pushHistory({ markDirty });
+                        pushHistory({ markDirty: false });
                     };
                     img.src = dataUrl;
                 }
@@ -1882,13 +1837,14 @@ function createQuestionElement(question, index) {
                 function handleResize() {
                     const newWidth = canvas.getBoundingClientRect().width;
                     if (!newWidth || Math.abs(newWidth - cssWidth) <= 1) return;
-                    const snapshot = canvas.toDataURL();
+                    const snapshot = state.answers[question.id];
                     if (mode === 'drawing') setDrawMode('locked', { reason: 'resize' });
                     cssWidth = newWidth;
                     setupBackingStore();
                     history = [];
                     historyIndex = -1;
-                    restoreFromDataUrl(snapshot);
+                    if (snapshot) restoreFromDataUrl(snapshot);
+                    else pushHistory({ markDirty: false });
                 }
 
                 const getPos = (e) => {
@@ -2044,71 +2000,102 @@ function createQuestionElement(question, index) {
             imageInput.className = 'hidden';
 
             const previewArea = document.createElement('div');
-            previewArea.className = 'mt-2';
+            previewArea.className = 'image-preview mt-2';
+            previewArea.hidden = true;
+            const preview = document.createElement('img');
+            preview.className = 'max-w-full max-h-64 rounded-lg mt-2';
+            preview.alt = resolveSurveyText(question.text);
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'text-sm text-blue-600 min-h-[44px]';
+            removeBtn.textContent = t('surveyAnswer.removeImage');
+            previewArea.append(preview, removeBtn);
 
-            const uploadBtn = document.createElement('div');
-            uploadBtn.className = 'p-6 border-2 border-dashed rounded-lg text-center cursor-pointer hover:bg-gray-50 hover:border-primary transition-all';
+            const uploadBtn = document.createElement('button');
+            uploadBtn.type = 'button';
+            uploadBtn.className = 'image-upload-button w-full p-6 border-2 border-dashed rounded-lg text-center cursor-pointer hover:bg-gray-50 hover:border-primary transition-all';
             uploadBtn.innerHTML = `
-                <span class="material-icons text-4xl text-gray-400">photo_camera</span>
-                <p class="text-sm text-gray-500 mt-2">${t('survey.tapToCapture') || '写真を撮影またはファイルを選択'}</p>
+                <span class="material-icons text-4xl text-gray-400" aria-hidden="true">photo_camera</span>
+                <span class="block text-sm text-gray-500 mt-2">${t('surveyAnswer.imageUploadPrompt')}</span>
             `;
 
-            uploadBtn.addEventListener('click', () => imageInput.click());
+            function updateImage(dataUrl) {
+                if (dataUrl) state.answers[question.id] = dataUrl;
+                else delete state.answers[question.id];
+                showAnswerImage(controlArea, dataUrl);
+                state.hasUnsavedChanges = true;
+                validateField(question.id);
+            }
 
+            uploadBtn.addEventListener('click', () => imageInput.click());
+            removeBtn.addEventListener('click', () => {
+                updateImage(null);
+                uploadBtn.focus();
+            });
             imageInput.addEventListener('change', () => {
                 const file = imageInput.files[0];
                 if (!file) return;
+                imageInput.value = '';
+                if (!file.type.startsWith('image/') || !file.size) {
+                    showToast(t('surveyAnswer.imageLoadFailed'));
+                    return;
+                }
+                // 読込中の送信や言語切替で変更前の画像が使われることを防ぐ。
                 const reader = new FileReader();
-                reader.onload = (e) => {
-                    previewArea.innerHTML = `<img src="${e.target.result}" class="max-w-full max-h-64 rounded-lg mt-2" alt="preview">`;
-                    state.answers[question.id] = e.target.result;
-                    state.hasUnsavedChanges = true;
+                state.pendingImageReads++;
+                uploadBtn.disabled = removeBtn.disabled = true;
+                DOMElements.submitSurveyButton.disabled = true;
+                if (DOMElements.languageSelect) DOMElements.languageSelect.disabled = true;
+                reader.onloadend = async () => {
+                    try {
+                        const image = new Image();
+                        image.src = reader.result || '';
+                        await image.decode();
+                        updateImage(reader.result);
+                    } catch {
+                        showToast(t('surveyAnswer.imageLoadFailed'));
+                    } finally {
+                        state.pendingImageReads--;
+                        uploadBtn.disabled = removeBtn.disabled = false;
+                        DOMElements.submitSurveyButton.disabled = state.pendingImageReads > 0 || state.isSubmitting;
+                        if (DOMElements.languageSelect) DOMElements.languageSelect.disabled = state.pendingImageReads > 0;
+                    }
                 };
                 reader.readAsDataURL(file);
             });
-
-            controlArea.appendChild(imageInput);
-            controlArea.appendChild(uploadBtn);
-            controlArea.appendChild(previewArea);
+            controlArea.append(imageInput, uploadBtn, previewArea);
             break;
         }
         default:
             controlArea.innerHTML = `<p class="text-sm text-error">${t('surveyAnswer.unsupportedQuestionType', { type: question.type })}</p>`;
     }
     
-    fieldset.addEventListener('change', (e) => {
-        const questionId = fieldset.dataset.questionId;
-        const question = state.surveyData.questions.find(q => q.id === questionId);
-
-        if (question.type === 'date_time') {
-            const dateEl = fieldset.querySelector(`input[name="${questionId}_date"]`);
-            const timeEl = fieldset.querySelector(`input[name="${questionId}_time"]`);
-            const dateValue = dateEl ? dateEl.value : '';
-            const timeValue = timeEl ? timeEl.value : '';
-
-            if (dateValue && timeValue) {
-                state.answers[questionId] = `${dateValue}T${timeValue}`;
-            } else if (dateValue) {
-                state.answers[questionId] = dateValue;
-            } else if (timeValue) {
-                state.answers[questionId] = timeValue;
-            } else {
-                delete state.answers[questionId];
-            }
+    fieldset.addEventListener('change', () => {
+        // 画像と手書きは読込・描画の確定時に更新し、ファイルや色の変更イベントでは触らない。
+        const { id, type } = question;
+        if (type === 'handwriting_space' || type === 'image_upload') return;
+        const checkedValues = container => Array.from(container.querySelectorAll('input:checked'), input => input.value);
+        let answer;
+        if (type === 'date_time') {
+            const date = controlArea.querySelector('input[type="date"]')?.value;
+            const time = controlArea.querySelector('input[type="time"]')?.value;
+            answer = [date, time].filter(Boolean).join('T');
+        } else if (type === 'matrix_sa' || type === 'matrix_ma') {
+            // 未回答行の空配列も含めて保存し、行の位置がずれないようにする。
+            const rows = Array.from(controlArea.querySelectorAll('tbody tr'), checkedValues);
+            if (rows.some(row => row.length)) answer = rows;
+        } else if (type === 'multi_answer') {
+            const choices = checkedValues(controlArea);
+            if (choices.length) answer = choices;
+        } else if (type === 'single_answer' || type === 'rating_scale') {
+            answer = controlArea.querySelector('input:checked')?.value;
         } else {
-            const formData = new FormData(DOMElements.surveyForm);
-            const entries = formData.getAll(questionId);
-            
-            if (entries.length > 1) {
-                state.answers[questionId] = entries; // チェックボックスやマトリックスMAなど
-            } else if (entries.length === 1) {
-                state.answers[questionId] = entries[0]; // ラジオボタンやテキスト入力など
-            } else {
-                delete state.answers[questionId]; // 未選択状態
-            }
+            answer = controlArea.querySelector('textarea, input, select')?.value;
         }
+        if (answer !== undefined) state.answers[id] = answer;
+        else delete state.answers[id];
         state.hasUnsavedChanges = true;
-        validateField(questionId); // リアルタイムバリデーションを実行
+        validateField(id);
         if (!state.carryover) console.log('Answers updated:', state.answers);
     });
 
@@ -2169,7 +2156,6 @@ function setupPremiumFeatures() {
             if (newLang !== state.currentLanguage) {
                 state.currentLanguage = normalizeLocale(newLang);
                 renderSurvey();
-                populateFormWithDraft();
                 state.carryoverForm?.renderPins();
                 showToast(t('surveyAnswer.switchedLocale', { locale: LANGUAGE_LABELS[state.currentLanguage] || state.currentLanguage }));
             }
@@ -2194,16 +2180,16 @@ function saveDraft() {
     localStorage.setItem(draftKey, JSON.stringify(answersToSave));
     state.hasUnsavedChanges = false;
 
-    console.log('自動保存: ドラフトを保存しました。', state.answers);
+    if (!state.carryover) console.log('自動保存: ドラフトを保存しました。', state.answers);
 }
 
 function validateField(questionId) {
     const question = state.surveyData.questions.find(q => q.id === questionId);
-    const fieldset = document.querySelector(`fieldset[data-question-id="${questionId}"]`);
+    const fieldset = document.querySelector(`fieldset[data-question-id="${CSS.escape(questionId)}"]`);
     if (!question || !fieldset) return;
 
     let isValid = true;
-    if (question.required) {
+    if (question.required && question.type !== 'explanation_card') {
         const answer = state.answers[question.id];
         const isAnswered = answer && (Array.isArray(answer) ? answer.length > 0 : String(answer).trim() !== '');
         if (!isAnswered) {
@@ -2314,7 +2300,7 @@ function showContactRequiredModal() {
 }
 
 async function handleSubmit() {
-    if (state.isSubmitting) return;
+    if (state.isSubmitting || state.pendingImageReads) return;
 
     if (state.carryoverForm) {
         state.carryoverForm.checkExpiry();

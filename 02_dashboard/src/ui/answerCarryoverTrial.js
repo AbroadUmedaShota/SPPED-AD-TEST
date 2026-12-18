@@ -14,7 +14,7 @@ function addAction(container, label, onClick) {
 }
 
 export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableStorage }) {
-  if (!/^carryover_(demo|other|basic|off)$/.test(surveyId)) return;
+  if (!/^carryover_(demo|all|other|basic|off)$/.test(surveyId)) return;
 
   const bar = document.createElement('aside');
   bar.className = 'trial-bar';
@@ -23,7 +23,7 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
     <details class="trial-settings">
       <summary>試用メニュー</summary>
       <div class="trial-controls">
-        <p class="trial-guide">社員コード「00123456」を入力して設問番号横のピンを押し、メモも入力して送信します。完了画面でメモを追加できます。選んだ自由記入欄は、同じブラウザでこのアンケートを開くと別のタブでも当日中（日本時間）は復元されます。</p>
+        <p class="trial-guide">社員コード「00123456」を入力し、担当ブースを選んで設問番号横のピンを押します。送信後も、次回使う回答を設問ごとに選べます。同じブラウザでこのアンケートを開くと、別のタブでも当日中（日本時間）は復元されます。</p>
         <div class="trial-simulations"></div>
         <p class="trial-label">アンケートを開く</p>
         <div class="trial-starts"></div>
@@ -36,7 +36,7 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
   const status = bar.querySelector('.trial-feedback');
   const actions = bar.querySelector('.trial-simulations');
   const starters = bar.querySelector('.trial-starts');
-  const continuous = surveyId === demoSurveyId || surveyId === 'carryover_other';
+  const continuous = [demoSurveyId, 'carryover_all', 'carryover_other'].includes(surveyId);
 
   function runSimulation(label, simulate, message) {
     if (!simulate) return;
@@ -72,6 +72,7 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
 
   addAction(starters, 'QRから再開', () => startSurvey(surveyId));
   if (surveyId !== demoSurveyId) addAction(starters, '通常の連続回答', () => startSurvey(demoSurveyId));
+  if (surveyId !== 'carryover_all') addAction(starters, '全設問形式を試す', () => startSurvey('carryover_all'));
   if (surveyId !== 'carryover_other') addAction(starters, '別のアンケート', () => startSurvey('carryover_other'));
   if (surveyId !== 'carryover_off') addAction(starters, '連続回答OFF', () => startSurvey('carryover_off'));
   if (surveyId !== 'carryover_basic') addAction(starters, '対象外プラン', () => startSurvey('carryover_basic'));

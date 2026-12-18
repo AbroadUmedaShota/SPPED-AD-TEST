@@ -1,0 +1,213 @@
+{
+  "surveyId": "carryover_all",
+  "displayTitle": "展示会ご来場アンケート（全設問形式）",
+  "description": "試用画面です。架空の情報を入力してください。回答は外部に送信されません。",
+  "plan": "premium",
+  "defaultAnswerLocale": "ja",
+  "settings": {
+    "requireContactInfo": false
+  },
+  "thankYouScreenSettings": {
+    "allowContinuousAnswer": true,
+    "thankYouMessage": "試用画面での回答が完了しました。"
+  },
+  "mockAnswerCarryover": true,
+  "questions": [
+    {
+      "id": "employee",
+      "type": "free_answer",
+      "text": "社員コード",
+      "required": true,
+      "meta": {
+        "validation": {
+          "text": {
+            "multiline": false,
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9]{8}$"
+          }
+        }
+      }
+    },
+    {
+      "id": "booth",
+      "type": "single_answer",
+      "text": "担当ブース",
+      "required": false,
+      "options": [
+        {
+          "value": "A",
+          "text": "Aブース"
+        },
+        {
+          "value": "B",
+          "text": "Bブース"
+        },
+        {
+          "value": "C",
+          "text": "Cブース"
+        }
+      ]
+    },
+    {
+      "id": "memo",
+      "type": "free_answer",
+      "text": "メモ",
+      "required": false,
+      "meta": {
+        "validation": {
+          "text": {
+            "multiline": true,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    {
+      "id": "purpose",
+      "type": "multi_answer",
+      "text": "来場目的（複数選択可）",
+      "required": false,
+      "options": [
+        {
+          "value": "info",
+          "text": "情報収集"
+        },
+        {
+          "value": "demo",
+          "text": "製品の体験"
+        },
+        {
+          "value": "consult",
+          "text": "導入の相談"
+        }
+      ]
+    },
+    {
+      "id": "area",
+      "type": "dropdown",
+      "text": "担当エリア",
+      "required": false,
+      "options": [
+        {
+          "value": "east",
+          "text": "東ホール"
+        },
+        {
+          "value": "west",
+          "text": "西ホール"
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "type": "number_answer",
+      "text": "配布資料の部数",
+      "required": false,
+      "min": 0,
+      "max": 999
+    },
+    {
+      "id": "appointment",
+      "type": "date_time",
+      "text": "次回のご案内日時",
+      "required": false,
+      "meta": {
+        "dateTimeConfig": {
+          "inputMode": "datetime"
+        }
+      }
+    },
+    {
+      "id": "rating",
+      "type": "rating_scale",
+      "text": "展示の満足度",
+      "required": false,
+      "meta": {
+        "ratingScaleConfig": {
+          "points": 5,
+          "minLabel": "不満",
+          "maxLabel": "満足"
+        }
+      }
+    },
+    {
+      "id": "interest",
+      "type": "matrix_sa",
+      "text": "関心度（各行で1つ）",
+      "required": false,
+      "rows": [
+        {
+          "id": "kit",
+          "value": "kit",
+          "text": "製品"
+        },
+        {
+          "id": "support",
+          "value": "support",
+          "text": "サポート"
+        }
+      ],
+      "columns": [
+        {
+          "id": "low",
+          "value": "low",
+          "text": "低い"
+        },
+        {
+          "id": "high",
+          "value": "high",
+          "text": "高い"
+        }
+      ]
+    },
+    {
+      "id": "materials",
+      "type": "matrix_ma",
+      "text": "希望資料（各行で複数選択可）",
+      "required": false,
+      "rows": [
+        {
+          "id": "kit",
+          "value": "kit",
+          "text": "製品"
+        },
+        {
+          "id": "support",
+          "value": "support",
+          "text": "サポート"
+        }
+      ],
+      "columns": [
+        {
+          "id": "paper",
+          "value": "paper",
+          "text": "冊子"
+        },
+        {
+          "id": "pdf",
+          "value": "pdf",
+          "text": "PDF"
+        }
+      ]
+    },
+    {
+      "id": "sketch",
+      "type": "handwriting_space",
+      "text": "手書きメモ",
+      "required": false
+    },
+    {
+      "id": "photo",
+      "type": "image_upload",
+      "text": "展示品の写真",
+      "required": false
+    },
+    {
+      "id": "end",
+      "type": "explanation_card",
+      "text": "ご協力ありがとうございます。",
+      "required": false
+    }
+  ]
+}
