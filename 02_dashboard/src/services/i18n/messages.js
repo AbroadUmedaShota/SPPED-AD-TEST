@@ -169,6 +169,8 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '次回も使用する回答',
+      showMore: 'もっと見る',
+      showLess: '閉じる',
       carryoverSkipped: '保存容量が不足しているため、一部の回答を引き継げません。',
       documentTitle: 'SpeedAd - アンケート回答完了',
       title: 'アンケートにご協力いただきありがとうございました！',
@@ -363,6 +365,8 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: 'Answers to use again',
+      showMore: 'Show more',
+      showLess: 'Show less',
       carryoverSkipped: 'There is not enough storage to reuse some answers.',
       documentTitle: 'SpeedAd - Survey Completed',
       title: 'Thank you for completing the survey!',
@@ -441,6 +445,8 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '下次继续使用的回答',
+      showMore: '查看更多',
+      showLess: '收起',
       carryoverSkipped: '存储空间不足，部分回答无法继续使用。',
       documentTitle: 'SpeedAd - 问卷回答完成',
       title: '感谢您参与本次问卷调查！',
@@ -519,6 +525,8 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '下次繼續使用的回答',
+      showMore: '查看更多',
+      showLess: '收起',
       carryoverSkipped: '儲存空間不足，部分回答無法繼續使用。',
       documentTitle: 'SpeedAd - 問卷回答完成',
       title: '感謝您協助填寫本問卷！',
