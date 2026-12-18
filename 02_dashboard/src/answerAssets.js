@@ -1,7 +1,7 @@
 // 試用アンケートはローカルのスタイルだけで表示する。
 (() => {
   const surveyId = new URLSearchParams(window.location.search).get('surveyId');
-  if (/^carryover_(demo|other|basic|off)$/.test(surveyId)) {
+  if (/^carryover_(demo|all|other|basic|off)$/.test(surveyId)) {
     const styles = document.createElement('link');
     styles.rel = 'stylesheet';
     styles.href = 'src/ui/answerCarryoverAssets.css';

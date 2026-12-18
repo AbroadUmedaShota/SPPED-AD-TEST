@@ -33,6 +33,10 @@ export const messages = {
     },
     surveyAnswer: {
       carryoverPin: '次回も使用する',
+      imageUploadPrompt: '写真を撮影またはファイルを選択',
+      imageLoadFailed: '画像を読み込めませんでした。別の画像を選択してください。',
+      chooseOption: '選択してください',
+      removeImage: '画像を削除',
       pageTitleFallback: 'アンケート回答',
       titleFallback: 'アンケート',
       languageLabel: 'Language',
@@ -165,6 +169,9 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '次回も使用する回答',
+      showMore: 'もっと見る',
+      showLess: '閉じる',
+      carryoverSkipped: '保存容量が不足しているため、一部の回答を引き継げません。',
       documentTitle: 'SpeedAd - アンケート回答完了',
       title: 'アンケートにご協力いただきありがとうございました！',
       body: 'お客様のご意見は今後のサービス改善に役立てさせていただきます。',
@@ -222,6 +229,10 @@ export const messages = {
     },
     surveyAnswer: {
       carryoverPin: 'Use again next time',
+      imageUploadPrompt: 'Take a photo or choose a file',
+      imageLoadFailed: 'Could not load the image. Choose a different image.',
+      chooseOption: 'Select an option',
+      removeImage: 'Remove image',
       pageTitleFallback: 'Survey Response',
       titleFallback: 'Survey',
       languageLabel: 'Language',
@@ -354,6 +365,9 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: 'Answers to use again',
+      showMore: 'Show more',
+      showLess: 'Show less',
+      carryoverSkipped: 'There is not enough storage to reuse some answers.',
       documentTitle: 'SpeedAd - Survey Completed',
       title: 'Thank you for completing the survey!',
       body: 'Your feedback will help us improve our service.',
@@ -411,6 +425,10 @@ export const messages = {
     },
     surveyAnswer: {
       carryoverPin: '下次继续使用',
+      imageUploadPrompt: '拍照或选择文件',
+      imageLoadFailed: '无法加载图片，请选择其他图片。',
+      chooseOption: '请选择',
+      removeImage: '删除图片',
       pageTitleFallback: '问卷回答',
       titleFallback: '问卷',
       languageLabel: 'Language',
@@ -427,6 +445,9 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '下次继续使用的回答',
+      showMore: '查看更多',
+      showLess: '收起',
+      carryoverSkipped: '存储空间不足，部分回答无法继续使用。',
       documentTitle: 'SpeedAd - 问卷回答完成',
       title: '感谢您参与本次问卷调查！',
       body: '您的宝贵意见将用于我们今后的服务改进。',
@@ -484,6 +505,10 @@ export const messages = {
     },
     surveyAnswer: {
       carryoverPin: '下次繼續使用',
+      imageUploadPrompt: '拍照或選擇檔案',
+      imageLoadFailed: '無法載入圖片，請選擇其他圖片。',
+      chooseOption: '請選擇',
+      removeImage: '刪除圖片',
       pageTitleFallback: '問卷回答',
       titleFallback: '問卷',
       languageLabel: 'Language',
@@ -500,6 +525,9 @@ export const messages = {
     },
     thankYouScreen: {
       carryoverTitle: '下次繼續使用的回答',
+      showMore: '查看更多',
+      showLess: '收起',
+      carryoverSkipped: '儲存空間不足，部分回答無法繼續使用。',
       documentTitle: 'SpeedAd - 問卷回答完成',
       title: '感謝您協助填寫本問卷！',
       body: '您的寶貴意見將協助我們持續改善服務品質。',

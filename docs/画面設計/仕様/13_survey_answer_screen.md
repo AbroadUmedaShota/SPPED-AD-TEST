@@ -7,12 +7,12 @@ last_reviewed: 2026-12-18
 # アンケート回答画面 要件定義書
 
 > **TL;DR**
-> - 対象は [survey-answer.html](../../../02_dashboard/survey-answer.html) と [survey-answer.js](../../../02_dashboard/src/survey-answer.js)。自由記入の当日保持は [判定・保存処理](../../../02_dashboard/src/services/answerCarryover.js) と [画面操作](../../../02_dashboard/src/ui/answerCarryover.js) を完了画面と共有する。
+> - 対象は [survey-answer.html](../../../02_dashboard/survey-answer.html) と [survey-answer.js](../../../02_dashboard/src/survey-answer.js)。設問ごとの回答の当日保持は [判定・保存処理](../../../02_dashboard/src/services/answerCarryover.js) と [画面操作](../../../02_dashboard/src/ui/answerCarryover.js) を完了画面と共有する。
 > - v1.x 系の抽象記述（モーダル遷移の Mermaid 図・プラン区分 3 段宣言・未実装項目 20 件の対外提出版）はすべて破棄し、`16_bizcard_settings_requirements.md` と同方針で「画面が正（実装に書かれていないことは要件化しない）」へ刷新した。
 > - 設問タイプは `normalizeQuestionType()` で **12 種**（`free_answer` / `single_answer` / `multi_answer` / `dropdown` / `number_answer` / `rating_scale` / `matrix_sa` / `matrix_ma` / `date_time` / `handwriting_space` / `explanation_card` / `image_upload`）にマッピングされる。`rating_scale` は段階数カスタムをクライアント側で制限せず、`meta.ratingScaleConfig.points` をそのまま描画する。
 > - モックの送信は `simulateUpload()` で再現する。通常モックの送信済み回答・下書きと、次回の回答に使う自由記入の保存は別に扱う（§6.5）。
-> - プレミアムプランで連続回答を明示的にオンにすると、回答画面のピンまたは完了画面のチェックで自由記入を当日中だけ引き継げる。未設定の場合は `plan` が小文字の `premium` のときだけ従来の「続けて回答する」を表示する（§5.11.1）。
-> - 死参照・死関数を §11 / §13 に 18 件集約。`survey-page-header` / `survey-header-text` の HTML 側欠落、`header-unpinned` CSS の呼び出し元不在、`state.idleTimer` / `isIdle` の未使用、`t('survey.tapToCapture')` 未定義キー、`setupHeaderScrollBehavior()` no-op、`setupLeaveConfirmation()` 内の `beforeunload` 未登録等を含む。
+> - プレミアムプランで連続回答を明示的にオンにすると、回答画面のピンまたは完了画面のチェックで全設問のうち選んだ回答を当日中だけ引き継げる。未設定の場合は `plan` が小文字の `premium` のときだけ従来の「続けて回答する」を表示する（§5.11.1）。
+> - 死参照・死関数を §11 / §13 に集約。`survey-page-header` / `survey-header-text` の HTML 側欠落、`header-unpinned` CSS の呼び出し元不在、`state.idleTimer` / `isIdle` の未使用、`setupHeaderScrollBehavior()` no-op、`setupLeaveConfirmation()` 内の `beforeunload` 未登録等を含む。
 
 ## 1. 概要
 
@@ -75,7 +75,7 @@ last_reviewed: 2026-12-18
 | **`beforeunload` 警告** | **未実装**（`setupLeaveConfirmation()` 内は `popstate` + `click` のみ） | [survey-answer.js:2135-2182](../../../02_dashboard/src/survey-answer.js#L2135) / §11-2 |
 | **OCR 言語判別** | **ダミー表示のみ**（「OCR言語: 日本語 (ダミー)」固定） | [survey-answer.js:743](../../../02_dashboard/src/survey-answer.js#L743) / §11-3 |
 | **名刺必須/任意の送信前確認** | **未実装**（送信バリデーションでは参照しない） | §11-4 |
-| 自由記入の当日保持 | `premium`（大文字・小文字を問わない）かつ `allowContinuousAnswer === true` | §5.11.1 |
+| 設問ごとの回答の当日保持 | `premium`（大文字・小文字を問わない）かつ `allowContinuousAnswer === true` | §5.11.1 |
 
 ---
 
@@ -104,7 +104,7 @@ last_reviewed: 2026-12-18
 
 ## 3. 改訂履歴
 
-- 2026-12-18　通常モックと試用アンケートの連続回答条件、自由記入のピン操作、完了画面との受け渡しを更新。
+- 2026-12-18　通常モックと試用アンケートの連続回答条件、全回答形式のピン操作、完了画面との受け渡しを更新。
 
 - v2.0 (2026-04-24): 実装トレース型へ全面刷新。現行 `survey-answer.js` 2,244 行を正本とし、v1.x で定義していた「モーダル遷移 Mermaid 図」「プラン区分 3 段」「対外提出用 変更履歴 9 段」等の抽象記述はすべて破棄。12 設問タイプの描画ロジック・バリデーション・多言語抽出・ドラフト保存・名刺アップロードフロー・プレビュー分岐・送信後遷移を §5 / §6 に展開し、実装ギャップ 18 件を §11 に集約。
 - v1.x (〜 2026-04-17): 対外提出版レビュー反映の抽象的仕様書（567 行）。モーダル閉じる手段・プラン別 `continuous` フラグ・WCAG スコープ外宣言等を含むが、実装の `createQuestionElement()` switch 分岐や `normalizeQuestionType()` の 11 分岐については未文書化だった。v2.0 で `_archive` 相当として破棄。
@@ -274,7 +274,7 @@ last_reviewed: 2026-12-18
 
 - ドロップダウンの選択肢順: `inferAvailableLanguages()` の返り値順。先頭に空値 + `surveyAnswer.languageLabel` の無効オプション（「Language」）が固定で入る。
 - 選択肢ラベル: `LANGUAGE_LABELS[locale]`（`ja: 日本語` / `en: English` / `zh-CN: 中文(简体)` / `zh-TW: 中文(繁體)` / `vi: Tiếng Việt`）。未ラベルのコードはコード文字列そのまま表示（[survey-answer.js:1913](../../../02_dashboard/src/survey-answer.js#L1913)）。
-- 切替時: `state.currentLanguage` を `normalizeLocale()` で正規化し、`renderSurvey()` で全設問を再描画後 `populateFormWithDraft()` で既入力値を復元、トースト `t('surveyAnswer.switchedLocale', { locale })` を表示（同:1932-1941）。
+- 切替時: `state.currentLanguage` を `normalizeLocale()` で正規化し、`renderSurvey()` で全設問の再描画時に `populateFormWithAnswers()` で既入力値を復元、トースト `t('surveyAnswer.switchedLocale', { locale })` を表示（同:1932-1941）。
 
 ---
 
@@ -299,7 +299,7 @@ last_reviewed: 2026-12-18
    - `setupPremiumFeatures()` 呼び出し（§5.6）。**関数名は多言語対応の付番の残りで、実質は言語切替 UI の初期化のみ**（§11-8）。
 5. **プレビュー分岐**:
    - `isPreviewMode === true`: `renderSurvey()` + 送信ボタン + 名刺ボタン（名刺ボタン類は「プレビューのため使用不可」トースト）のみ。
-   - `isPreviewMode === false`: `setupEventListeners()` → `await checkForDraft()` → `renderSurvey()` → （ドラフトあれば `populateFormWithDraft()`）→ `startAutoSaveTimer()` → `setupLeaveConfirmation()` → `disablePullToRefresh()` → `history.pushState(null, '', location.href)`（ブラウザバック捕捉用の履歴エントリ追加）。
+   - `isPreviewMode === false`: `setupEventListeners()` → `await checkForDraft()` → `renderSurvey()` → `initCarryover()`→ `startAutoSaveTimer()` → `setupLeaveConfirmation()` → `disablePullToRefresh()` → `history.pushState(null, '', location.href)`（ブラウザバック捕捉用の履歴エントリ追加）。
 6. `DOMElements.surveyForm.addEventListener('input')`: textarea なら `autoResizeTextarea()` で `scrollHeight` 追従。
 7. `finally` で `showLoading(false)`。
 8. `catch`: `displayError(error.message || t('surveyAnswer.loadingFailed'))`。
@@ -323,7 +323,7 @@ last_reviewed: 2026-12-18
 
 ### 5.2 設問タイプ別の回答 UI [**MVP**]
 
-`createQuestionElement(question, index)` 内の `switch (question.type)` 分岐。型は `normalizeQuestionType(rawType)`（[survey-answer.js:257-271](../../../02_dashboard/src/survey-answer.js#L257)）で以下に正規化される:
+`createQuestionElement(question, index)` 内の `switch (question.type)` 分岐。型は `normalizeQuestionType(rawType)`（[answerQuestion.js](../../../02_dashboard/src/services/answerQuestion.js)）で以下に正規化される:
 
 | 正規化後 | 入力文字列の判定ルール（substring match） |
 |----------|------------------------------------------|
@@ -342,7 +342,7 @@ last_reviewed: 2026-12-18
 
 **注意**: `rating_scale` は `normalizeQuestionType()` に専用分岐がなく、`switch` 側が `case 'rating_scale':` を直接受ける。アンケート作成画面側から `rating_scale` と明記されている前提（[survey-answer.js:1457](../../../02_dashboard/src/survey-answer.js#L1457)）。
 
-また `normalizeQuestion()`（[survey-answer.js:221-255](../../../02_dashboard/src/survey-answer.js#L221)）は旧タイプ名 `date` / `time` を受けたときに `meta.dateTimeConfig.inputMode` を自動補完（`date` のみ / `time` のみ表示）する。
+また `normalizeQuestion()`（[answerQuestion.js](../../../02_dashboard/src/services/answerQuestion.js)）は旧タイプ名 `date` / `time` を受けたときに `meta.dateTimeConfig.inputMode` を自動補完（`date` のみ / `time` のみ表示）する。
 
 以下、各設問タイプの詳細。
 
@@ -364,7 +364,7 @@ last_reviewed: 2026-12-18
 |------|------|
 | DOM | `<input type="radio" id="{id}-{value}" name="{id}" value="{value}" class="form-radio text-primary">` + `<label>` を `options.forEach` で `innerHTML +=` |
 | 実装 | [survey-answer.js:1359-1367](../../../02_dashboard/src/survey-answer.js#L1359) |
-| config | `options: [{text, value}, ...]`（`normalizeOptions()` で `{text: label \|\| text, value: value \|\| text \|\| label}` に整形、[survey-answer.js:273-284](../../../02_dashboard/src/survey-answer.js#L273)） |
+| config | `options` または `choices` の文字列やオブジェクトを[共通処理](../../../02_dashboard/src/services/answerQuestion.js)で正規化する。回答値は `value`、`id`、`text`、`label` の順に参照し文字列化する。 |
 | 回答収集 | `new FormData(surveyForm).getAll(questionId)` で単一値 string |
 
 #### 5.2.3 `multi_answer` [**MVP**]
@@ -404,7 +404,7 @@ last_reviewed: 2026-12-18
 | DOM | `<select name="{id}" class="w-full rounded-md">` + `<option value="{value}">{text}</option>` |
 | 実装 | [survey-answer.js:1426-1432](../../../02_dashboard/src/survey-answer.js#L1426) |
 | config | `options: [{text, value}, ...]` |
-| 注意 | プレースホルダの空 `<option>` は **生成されない**（既定で先頭オプションが自動選択される）。必須判定時に初期値が選択済扱いになる可能性あり（§11-12） |
+| 初期値 | 先頭に「選択してください」を表示する。未選択のままでは候補に含めない。 |
 
 #### 5.2.7 `matrix_sa` / `matrix_ma` [**MVP**]
 
@@ -415,7 +415,7 @@ last_reviewed: 2026-12-18
 | config | `rows: [{id, text}]` / `columns: [{id, text, value}]`（`columns` 無ければ `options` をカラムとして使用、`normalizeQuestion()`） |
 | SA の name 属性 | `{questionId}-{rowId}`（行単位に 1 ラジオグループ） |
 | MA の name 属性 | `{questionId}-{rowId}-{colId}`（行×列ごとに独立チェックボックス） |
-| 回答収集 | 既存の `FormData.getAll(questionId)` は `questionId` そのままの name に対して動作するため、**マトリクスの回答は `state.answers[questionId]` には集約されない**。行ごとの回答は `questionId-{rowId}` / `{rowId}-{colId}` の name 空間に分散したまま。§11-13 |
+| 回答収集 | 設問単位で各行の選択値を二次元配列に集約する。未回答行は空配列、全行未回答の場合は設問の回答なしとする。 |
 
 #### 5.2.8 `rating_scale` [**MVP（描画）**]
 
@@ -459,11 +459,11 @@ last_reviewed: 2026-12-18
 
 | 項目 | 内容 |
 |------|------|
-| DOM | `<input type="file" accept="image/*">` + アップロードカード（material-icon `photo_camera` + `t('survey.tapToCapture')`）+ プレビュー `<div>` |
+| DOM | `<input type="file" accept="image/*">` と画像選択ボタン、プレビュー、削除ボタン。 |
 | 実装 | [survey-answer.js:1804-1839](../../../02_dashboard/src/survey-answer.js#L1804) |
 | 保存 | `FileReader.readAsDataURL()` 後 `state.answers[question.id] = e.target.result`（base64） |
 | プレビュー | `<img class="max-w-full max-h-64 rounded-lg">` |
-| i18n 注記 | `t('survey.tapToCapture')` は **i18n 辞書に未定義**。`formatMessage()` が未定義キーで何を返すかに依存し、実装上はフォールバック文字列「写真を撮影またはファイルを選択」が使われる（§11-16） |
+| 操作 | 読込中は送信を止める。復元画像も再選択・削除できる。削除したまま正常送信すると保持を解除する。 |
 
 #### 5.2.12 `default`（未対応タイプ） [**Should**]
 
@@ -627,18 +627,18 @@ last_reviewed: 2026-12-18
 
 `checkForDraft()`（[survey-answer.js:1167-1190](../../../02_dashboard/src/survey-answer.js#L1167)）: ページロード直後に `localStorage.getItem(draftKey)` を確認し、存在すれば `#draft-restore-modal` を表示。
 
-- 「復元する」（onSave）: `state.answers = JSON.parse(draftData)`、`state.draftToRestore = true`、`updateBizcardButtonState()`、トースト「下書きを復元しました。」
+- 「復元する」（onSave）: 保持値と異なる下書きの設問はピンを外し、下書きの値を優先して復元。下書きにない設問の保持値は維持する。`updateBizcardButtonState()`、トースト「下書きを復元しました。」
 - 「新しく始める」（onCancel）: `localStorage.removeItem(draftKey)`
 
-`populateFormWithDraft()`（[survey-answer.js:1192-1241](../../../02_dashboard/src/survey-answer.js#L1192)）: `state.answers` の各キーについて、設問タイプ別にフォーム要素へ値を流し込む。
+`populateFormWithAnswers()` は初回描画・下書き復元・言語変更で共用する。
 
 | タイプ | 流し込み方法 |
 |--------|--------------|
-| `date_time` | `split('T')` で日付・時刻に分解し個別 input に代入 |
-| `handwriting_space` | `<canvas>` に `<img>` 経由で `drawImage()` |
-| radio | `elements.forEach` で `value` 一致に `checked = true` + `dispatchEvent('change')` |
-| checkbox | `answerArray.includes(el.value)` で `checked = true` |
-| その他 | `elements[0].value = answer` |
+| 日時 | 日付のみ、時刻のみ、両方の入力を判別し、対応する欄に戻す。 |
+| 手書き・画像 | キャンバスへの再描画、または画像プレビューを表示する。 |
+| 単一選択・複数選択・段階評価 | 選択値に一致する項目にチェックし、上限と評価の表示を更新する。 |
+| マトリクス | 各行に対応する選択値を復元する。 |
+| その他 | 設問内の入力欄またはプルダウンに値を設定する。 |
 
 ### 5.9 離脱警告 [**MVP**]
 
@@ -676,7 +676,7 @@ last_reviewed: 2026-12-18
 - **プレビュー**: `document.write()` で現在ページを置換。ブラウザの戻るでアンケート画面には戻れない（document 全置換のため）。
 - **送信失敗**: `#error-container` にエラー文言を表示（`displayError()` 呼出でフォーム非表示）。送信ボタンが非表示領域にあるわけではないが、フォームが消えるため再送信導線は実質見えない。§11-20。
 
-#### 5.11.1 自由記入の当日保持
+#### 5.11.1 設問ごとの回答の当日保持
 
 通常モックと[試用アンケート（#395）](https://github.com/AbroadUmedaShota/SPPED-AD-TEST/issues/395)で同じ判定を使う。回答完了画面の設定で、同じブラウザに保存した `thankYouScreenSettings_{surveyId}` の `allowContinuousAnswer`（真偽値）を優先する。保存値がなければ、アンケート定義の `settings.thankYouScreen.allowContinuousAnswer` → `thankYouScreenSettings.allowContinuousAnswer` → `allowContinuousAnswer` の順に参照する。値がどこにもない場合は未設定となり、明示的に保存したオフと区別する。
 
@@ -688,7 +688,16 @@ last_reviewed: 2026-12-18
 | プレミアムプラン | オフ（`false`） | 非表示 | 利用不可 |
 | その他のプラン | 設定を問わない | 非表示 | 利用不可 |
 
-対象は設問 ID で一意に識別できる 1 行・複数行の自由記入（`free_answer`、`free_text`、`text`、`textarea`）。試用では社員コード（`employee`）とメモ（`memo`）が該当する。担当ブース（`booth`、単一選択）と来場目的（`purpose`、複数選択）、名刺・連絡先の専用入力欄、画像、手書きは対象外。作成画面からの `?preview=1` では保持を行わない。
+設問 ID で一意に識別できる全 11 形式の回答が対象。初期状態は全てオフ。回答を作らない説明カード、設問外の名刺撮影・連絡先入力には表示しない。作成画面の `?preview=1` では保持しない。
+
+| 設問形式 | 保持と復元の単位 |
+|---|---|
+| 自由記入（1 行・複数行）、数値、日時、段階評価 | 先頭のゼロや改行、数値の 0 を保つ。日時は入力した日付・時刻を復元する。 |
+| 単一選択、プルダウン、複数選択 | 選択値から該当する項目を復元し、複数選択の上限を再適用する。 |
+| マトリクス単一・複数選択 | 行ごとの選択をまとめて 1 設問として扱う。 |
+| 手書き、画像アップロード | 描画内容や画像を復元する。端末のファイルパスは復元しない。ブラウザの容量が足りなければ今回追加する画像を大きい順に除外し、完了画面で知らせる。 |
+
+[4 問の試用](../../../02_dashboard/survey-answer.html?surveyId=carryover_demo)のほかに、[全形式の試用](../../../02_dashboard/survey-answer.html?surveyId=carryover_all)で、11 形式の計 12 問と説明カードを確認できる。試用では架空の値と画像を使う。
 
 | 場面 | 表示・操作 |
 |---|---|
@@ -727,11 +736,11 @@ last_reviewed: 2026-12-18
 | `hasUnsavedChanges` | `boolean` | 離脱警告 + 自動保存のスキップ判定 | `save` 成功で false 戻し |
 | `isSubmitting` | `boolean` | 送信中二重押下防止 | |
 | `isPreviewMode` | `boolean` | プレビュー分岐 | 動的付与 |
-| `draftToRestore` | `boolean` | ドラフト復元済みフラグ | 動的付与、`populateFormWithDraft()` の実行ガード |
+| `carryoverForm` | object または null | ピンの選択・期限管理 | 復元後に選択状態を再描画 |
 
 ### 6.2 `surveyData` スキーマ
 
-`normalizeQuestion()` 後の形式（[survey-answer.js:244-254](../../../02_dashboard/src/survey-answer.js#L244)）:
+`normalizeQuestion()` 後の形式（[answerQuestion.js](../../../02_dashboard/src/services/answerQuestion.js)）:
 
 ```json
 {
@@ -788,13 +797,14 @@ last_reviewed: 2026-12-18
 | キー | 値の型 | 生成箇所 |
 |------|--------|----------|
 | `{questionId}` | string（radio / text / number / dropdown / date_time） | fieldset の change リスナ |
-| `{questionId}` | string[]（multi_answer） | 同上、`entries.length > 1` |
+| `{questionId}` | string[]（multi_answer） | 1 件でも配列 |
+| `{questionId}` | string[][]（matrix_sa / matrix_ma） | 行順に列の選択値を格納 |
 | `{questionId}` | `data:image/png;base64,...`（handwriting_space） | `saveState()` |
 | `{questionId}` | `data:image/*;base64,...`（image_upload） | `FileReader.onload` |
 | `bizcardImages` | `{front: dataURL, back: dataURL \| null} \| null` | `showFinalConfirmation()` onSave |
 | `manualBizcardInfo` | `{lastName, firstName, name, email, company, department, title, phone, postalCode, address, building}` | 手入力確認モーダル onSave |
 
-**マトリクス設問は `state.answers` に集約されない**（FormData が `{questionId}-{rowId}` の name 空間を拾えないため、§11-13）。送信ペイロードには `state.answers` がそのまま `answers` フィールドとして載るため、マトリクスの回答は実質的に欠落する。
+マトリクスの回答例は `[["a"], [], ["a", "b"]]`。2 行目を未回答として 3 行目の複数選択を保持する。
 
 ### 6.4 送信ペイロード
 
@@ -840,8 +850,8 @@ last_reviewed: 2026-12-18
 | `multi_answer` 上限 | `checked.length <= maxSelections` | 未選択項目を DOM レベルで `disabled`、トースト無し | [survey-answer.js:1387-1400](../../../02_dashboard/src/survey-answer.js#L1387) |
 | `multi_answer` 最小件数 | 未検証 | — | §11-11 |
 | `email` 形式 | 未検証 | — | §11-17 |
-| `matrix_*` 行単位充填 | 未検証（state にも取り込まれない） | — | §11-13 |
-| `image_upload` サイズ・形式 | 未検証 | — | §11-23 |
+| `matrix_*` 行単位充填 | 未検証（未回答行は空配列） | — | §11-13 |
+| `image_upload` サイズ・形式 | 画像 MIME、空ファイル、画像の読み込み可否 | 読込失敗を通知 | §11-23 |
 | 名刺必須/任意 | 未検証 | — | §11-4 |
 
 ### 7.2 エラー表示仕様
@@ -918,8 +928,8 @@ last_reviewed: 2026-12-18
 ### 9.4 セキュリティ
 
 - **回答データ・手入力の個人情報は `localStorage` に平文保存**。モックアップの暫定措置であり、本番運用前に廃止必須。§11-29
-- 名刺画像・手書き画像・アップロード画像は base64 データ URL として `state.answers` に保持し、ドラフトには画像系のうち `bizcardImages` のみ除外（`handwriting_space` / `image_upload` の画像は **ドラフトに含まれる**）。容量超過時の挙動は未制御。§11-30
-- XSS: `resolveSurveyText(value)` の返り値を `innerHTML` に差し込む箇所が複数（タイトル・設問文・選択肢・マトリクス行列ラベル）。アンケート定義 JSON の供給元が信頼可能である前提に依存。§11-31
+- 名刺画像・手書き画像・アップロード画像は base64 データ URL として `state.answers` に保持し、ドラフトには画像系のうち `bizcardImages` のみ除外（`handwriting_space` / `image_upload` の画像は **ドラフトに含まれる**）。通常モックのドラフトの容量超過は §11-30、当日保持の容量超過は §5.11.1 を参照。
+- XSS: `resolveSurveyText(value)` の返り値を `innerHTML` に差し込む箇所が複数（タイトル・設問文）。アンケート定義 JSON の供給元が信頼可能である前提に依存。§11-31
 - HTTPS / 保管時暗号化等は実サーバ連携時の要件。本画面スコープ外。
 
 ### 9.5 モバイル固有動作
@@ -946,7 +956,7 @@ last_reviewed: 2026-12-18
 - [ ] §5.7 通常モックの送信成功で `localStorage.survey_response_{id}_{ts}` に保存し、ドラフト削除後に完了画面へ遷移する
 - [ ] §5.11.1 プランと連続回答設定の組み合わせごとに、`continuous=true` の付与とピンの表示が表の条件に一致する
 - [ ] 設定画面で連続回答を保存後、同じブラウザで開き直すと新しい設定を反映する
-- [ ] 自由記入だけを保持し、送信失敗・別タブの変更・解除・日本時間の翌日午前 0 時に古い値を自動保存しない
+- [ ] 全 11 形式で選んだ設問だけを保持し、送信失敗・別タブの変更・解除・日本時間の翌日午前 0 時に古い値を自動保存しない
 - [ ] §5.8 30 秒自動保存と `#draft-restore-modal` 復元が動作する
 - [ ] §5.9 ブラウザバック・外部リンクで離脱確認モーダルが出る
 - [ ] §5.10 プレビュー時は `document.write()` で完了画面が出る
@@ -970,8 +980,8 @@ last_reviewed: 2026-12-18
 | A7 | `handwriting_space` でペン → 消しゴム → undo → redo | それぞれ期待通り動作、canvas の `toDataURL()` が `state.answers[qid]` に格納 |
 | A8 | 30 秒放置後、ブラウザバック | `#leave-confirm-modal` 表示、「留まる」で現在ページ維持 |
 | A9 | 別タブで同じアンケートを開く | `sessionId` が別値なのでドラフトは独立、互いに干渉しない |
-| A10 | `premium` で連続回答オン・未設定・オフを順に確認 | オンと未設定で `continuous=true` を付ける。オンのときだけ自由記入にピンを表示する |
-| A10a | 試用で社員コードのみピンをオンにし、担当ブース・メモ・来場目的も入力して送信 | 完了画面では社員コードが選択済み、メモが未選択。続けて回答すると社員コードだけを復元する |
+| A10 | `premium` で連続回答オン・未設定・オフを順に確認 | オンと未設定で `continuous=true` を付ける。オンのときだけ回答可能な全設問にピンを表示する |
+| A10a | 試用で社員コードのみピンをオンにし、担当ブース・メモ・来場目的も入力して送信 | 完了画面では社員コードが選択済み、他の 3 問は未選択。続けて回答すると社員コードだけを復元する |
 | A11 | 言語切替で `en` 選択 | 設問文・選択肢・UI ラベルが英語化、入力済み値は保持 |
 
 ---
@@ -1002,15 +1012,15 @@ last_reviewed: 2026-12-18
 
 11. **送信時バリデーションが `required` のみ**: `minLength` / `maxLength` / `min` / `max` / `maxSelections`（最小件数）/ メール形式 / 画像サイズ / 画像形式はすべて送信ブロックにならない（§7.1 参照）。
 
-12. **`dropdown` のプレースホルダオプション未生成**: 先頭に空 `<option>` が無いため、ブラウザは最初の選択肢を初期値として扱う。必須判定が初期値ありと見なされ、未選択でも通過する可能性（[survey-answer.js:1426-1432](../../../02_dashboard/src/survey-answer.js#L1426)）。
+12. **プルダウンの初期値（対応済み）**　未選択と先頭の回答を区別する。
 
-13. **マトリクス設問の回答が `state.answers` に集約されない**: `fieldset` の change リスナは `FormData.getAll(questionId)` で値を集めるが、マトリクスは `{questionId}-{rowId}` / `{rowId}-{colId}` の name 空間に分散しており、`questionId` 単独で getAll しても 0 件返る（[survey-answer.js:1864-1873](../../../02_dashboard/src/survey-answer.js#L1864)）。送信ペイロード `finalAnswers.answers` から欠落する重大なバグ。
+13. **マトリクスの回答収集（対応済み）**　行順に選択値を集約し、送信・復元する。
 
 14. **`rating_scale` の `rsMidIndex` 未使用**: 中間インデックスを計算するが参照されていない（[survey-answer.js:1464](../../../02_dashboard/src/survey-answer.js#L1464)）。中間ラベルはラジオ群の下に中央配置され、特定ラジオ位置に紐づかない実装。
 
 15. **`explanation_card` の `required` 扱い**: 説明カードに `required: true` を設定すると `validateField()` は `state.answers[qid]` を見に行くが、説明カードは回答を生成しないため常に失敗扱いになる（[survey-answer.js:1557-1560](../../../02_dashboard/src/survey-answer.js#L1557)）。設問タイプ側で `required` 無効化すべき。
 
-16. **`t('survey.tapToCapture')` 未定義 i18n キー**: `image_upload` のアップロードカードで参照されるが `messages.js` に存在しない（[survey-answer.js:1818](../../../02_dashboard/src/survey-answer.js#L1818)）。`|| '写真を撮影またはファイルを選択'` のフォールバックで動作するが、正しくは `surveyAnswer.imageUploadPrompt` 等として定義し直すべき。
+16. **画像選択の案内（対応済み）**　`surveyAnswer.imageUploadPrompt` を使う。
 
 17. **手入力メールの形式バリデーション無し**: `<input type="email">` は click ハンドラ経由保存のため HTML5 検証未発火。JS 側の形式チェックも無し（[survey-answer.js:373-374, 444-446](../../../02_dashboard/src/survey-answer.js#L373)）。RFC 5322 準拠簡易チェックの追加候補。
 
@@ -1024,7 +1034,7 @@ last_reviewed: 2026-12-18
 
 22. **送信済み `survey_response_*` の自動削除なし**: `handleSubmit()` で書き込むが削除ロジックが無い。ブラウザの localStorage が増え続ける。送信後に遷移するため実害は低いが、同一端末で大量回答すると容量圧迫。
 
-23. **`image_upload` のサイズ・形式バリデーション無し**: `accept="image/*"` のみで、実ファイルサイズ・MIME チェックは無し。
+23. **画像アップロード**　空ファイルや画像以外、デコードできないファイルを除外する。ファイルサイズの上限は未設定。
 
 24. **必須未入力時のフォーカス自動移動・スクロールなし**: `showToast` のみで、どの設問がエラーかはユーザが目視で探す必要あり。
 
@@ -1125,7 +1135,6 @@ last_reviewed: 2026-12-18
 | `DOMElements.mainContent` / `surveyMainWrapper` / `footer` | キャッシュするが未参照 | — |
 | `DOMElements.header` / `headerText` | 常に null | 11-7 |
 | `renderHeader()` 内の innerHTML 代入 | コメントアウト済み（`document.title` 設定のみ残る） | 11-7 関連 |
-| `t('survey.tapToCapture')` | i18n 辞書に未定義キー | 11-16 |
 | `rating_scale.rsMidIndex` | 計算するが未参照 | 11-14 |
 | プレビュー時の `localStorage.setItem('survey_response_...')` | プレビュー分岐より前で実行される | 11-26 |
 | `setupLeaveConfirmation()` 関数冒頭のコメント2行空白 | 削除しても無影響 | — |
