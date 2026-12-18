@@ -1,0 +1,87 @@
+{
+  "surveyId": "carryover_demo",
+  "displayTitle": "展示会ご来場アンケート",
+  "description": "試用画面です。架空の情報を入力してください。回答は外部に送信されません。",
+  "plan": "premium",
+  "defaultAnswerLocale": "ja",
+  "settings": {
+    "requireContactInfo": false
+  },
+  "thankYouScreenSettings": {
+    "allowContinuousAnswer": true,
+    "thankYouMessage": "試用画面での回答が完了しました。"
+  },
+  "mockAnswerCarryover": true,
+  "questions": [
+    {
+      "id": "employee",
+      "type": "free_answer",
+      "text": "社員コード",
+      "required": true,
+      "meta": {
+        "validation": {
+          "text": {
+            "multiline": false,
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9]{8}$"
+          }
+        }
+      }
+    },
+    {
+      "id": "booth",
+      "type": "single_answer",
+      "text": "担当ブース",
+      "required": false,
+      "options": [
+        {
+          "value": "A",
+          "text": "Aブース"
+        },
+        {
+          "value": "B",
+          "text": "Bブース"
+        },
+        {
+          "value": "C",
+          "text": "Cブース"
+        }
+      ]
+    },
+    {
+      "id": "memo",
+      "type": "free_answer",
+      "text": "メモ",
+      "required": false,
+      "meta": {
+        "validation": {
+          "text": {
+            "multiline": true,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    {
+      "id": "purpose",
+      "type": "multi_answer",
+      "text": "来場目的（複数選択可）",
+      "required": false,
+      "options": [
+        {
+          "value": "info",
+          "text": "情報収集"
+        },
+        {
+          "value": "demo",
+          "text": "製品の体験"
+        },
+        {
+          "value": "consult",
+          "text": "導入の相談"
+        }
+      ]
+    }
+  ]
+}

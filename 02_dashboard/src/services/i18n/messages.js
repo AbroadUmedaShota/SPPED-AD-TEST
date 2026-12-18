@@ -32,6 +32,7 @@ export const messages = {
       maxLength: '{count}文字超過しています。'
     },
     surveyAnswer: {
+      carryoverPin: '次回も使用する',
       pageTitleFallback: 'アンケート回答',
       titleFallback: 'アンケート',
       languageLabel: 'Language',
@@ -163,6 +164,7 @@ export const messages = {
       }
     },
     thankYouScreen: {
+      carryoverTitle: '次回も使用する回答',
       documentTitle: 'SpeedAd - アンケート回答完了',
       title: 'アンケートにご協力いただきありがとうございました！',
       body: 'お客様のご意見は今後のサービス改善に役立てさせていただきます。',
@@ -219,6 +221,7 @@ export const messages = {
       maxLength: '{count} characters over the limit.'
     },
     surveyAnswer: {
+      carryoverPin: 'Use again next time',
       pageTitleFallback: 'Survey Response',
       titleFallback: 'Survey',
       languageLabel: 'Language',
@@ -350,6 +353,7 @@ export const messages = {
       }
     },
     thankYouScreen: {
+      carryoverTitle: 'Answers to use again',
       documentTitle: 'SpeedAd - Survey Completed',
       title: 'Thank you for completing the survey!',
       body: 'Your feedback will help us improve our service.',
@@ -406,6 +410,7 @@ export const messages = {
       maxLength: '已超出 {count} 个字符。'
     },
     surveyAnswer: {
+      carryoverPin: '下次继续使用',
       pageTitleFallback: '问卷回答',
       titleFallback: '问卷',
       languageLabel: 'Language',
@@ -421,6 +426,7 @@ export const messages = {
       submitting: '正在提交...'
     },
     thankYouScreen: {
+      carryoverTitle: '下次继续使用的回答',
       documentTitle: 'SpeedAd - 问卷回答完成',
       title: '感谢您参与本次问卷调查！',
       body: '您的宝贵意见将用于我们今后的服务改进。',
@@ -477,6 +483,7 @@ export const messages = {
       maxLength: '已超過 {count} 個字。'
     },
     surveyAnswer: {
+      carryoverPin: '下次繼續使用',
       pageTitleFallback: '問卷回答',
       titleFallback: '問卷',
       languageLabel: 'Language',
@@ -492,6 +499,7 @@ export const messages = {
       submitting: '送出中...'
     },
     thankYouScreen: {
+      carryoverTitle: '下次繼續使用的回答',
       documentTitle: 'SpeedAd - 問卷回答完成',
       title: '感謝您協助填寫本問卷！',
       body: '您的寶貴意見將協助我們持續改善服務品質。',

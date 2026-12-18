@@ -1,16 +1,16 @@
 ---
 owner: product
 status: draft
-last_reviewed: 2026-04-24
+last_reviewed: 2026-12-18
 ---
 
 # 回答完了画面 要件定義書
 
 > **TL;DR**
-> - 対象は [thankYouScreen.html](../../../02_dashboard/thankYouScreen.html)（38 行）と [thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js)（75 行）の 2 ファイルのみ。本書はこの現行実装を根拠にする「実装トレースドキュメント」である。
-> - 役割は「アンケート送信完了後のランディング」。URL クエリ（`surveyId` / `continuous` / `answerLocale`）を受け取り、アンケート定義 JSON（`data/surveys/{surveyId}.json`）を `fetch` してサンクスメッセージを描画する単一カード画面。localStorage/sessionStorage は一切使わない。
+> - [thankYouScreen.html](../../../02_dashboard/thankYouScreen.html) と [thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js) で回答完了を表示する。連続回答の判定と当日保持は回答画面と共通の処理を使う。
+> - URL の `surveyId` / `continuous` / `answerLocale` とアンケート定義 JSON から表示内容を決める。自由記入の回答値は URL に含めず、送信したタブ内で受け取る。
 > - 見出しは i18n 固定（`thankYouScreen.title`）。**作成者設定のメッセージは本文のみに反映**され、優先順は `thankYouScreenSettings.thankYouMessage` → `.description` → i18n デフォルト `thankYouScreen.body`。設定オブジェクトは `survey.thankYouScreenSettings` または `survey.settings?.thankYouScreen` の先に見つかった方。
-> - 連続回答ボタン（`#continuous-answer-button`）は `continuous=true` 厳密一致 AND `surveyId` 非空 AND 該当 DOM 存在の 3 条件 AND のみ表示。プラン判定（`plan === 'premium'` 判定で `continuous=true` を付ける）は呼び出し元 [survey-answer.js:2062](../../../02_dashboard/src/survey-answer.js#L2062) 側に集約されており、本画面は純粋に URL 値のみ見る。
+> - プレミアムプランで連続回答を明示的にオンにした場合、完了画面で次回使う自由記入を選べる。未設定の場合は `plan` が小文字の `premium` のときだけ従来の「続けて回答する」を表示する（§5.3）。
 > - JSON 取得失敗時はサイレントフォールバック（`console.error` + i18n デフォルト文言 + 連続回答ボタン非表示）。ユーザー向けエラー UI は存在しない。
 > - 設定側（管理画面）との関係: 08 番仕様書（`08_thank_you_screen_settings_requirements`）は `Survey.thankYouMessage` を **フラット単言語** として扱うが、本画面は `thankYouScreenSettings.thankYouMessage` を **ネスト + 多言語オブジェクト** として読み取る。本書（20）の記述を正とし、08 を後続整合化する（§9-1）。
 
@@ -39,6 +39,7 @@ last_reviewed: 2026-04-24
 **対象**:
 - [02_dashboard/thankYouScreen.html](../../../02_dashboard/thankYouScreen.html)
 - [02_dashboard/src/thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js)
+- 自由記入の候補表示・当日保持（§5.3.1）
 
 **対象外**（§9 または関連仕様書参照のみ）:
 - 管理側の「サンクス画面設定」画面（= 08 番、`thankYouScreenSettings.html` / `thankYouScreenSettings.js`）
@@ -54,16 +55,16 @@ last_reviewed: 2026-04-24
 | 設定値 | 現行値 | ソース |
 |--------|--------|--------|
 | 既定ロケール（最終フォールバック） | `'ja'` | [thankYouScreen.js:23](../../../02_dashboard/src/thankYouScreen.js#L23) |
-| 連続回答判定リテラル | 文字列 `'true'` と厳密一致 | [thankYouScreen.js:64](../../../02_dashboard/src/thankYouScreen.js#L64) |
+| 連続回答ボタン | `continuous` が文字列 `true` と厳密一致し、プラン・設定条件を満たす場合に表示 | §5.3 |
 | アンケート定義読込パス | `data/surveys/{surveyId}.json`（`resolveDashboardDataPath` 経由） | [thankYouScreen.js:10](../../../02_dashboard/src/thankYouScreen.js#L10) |
 | 本文フォールバック順 | `thankYouMessage` → `description` → i18n `thankYouScreen.body` | [thankYouScreen.js:43-45](../../../02_dashboard/src/thankYouScreen.js#L43) |
-| 設定オブジェクト解決順 | `survey.thankYouScreenSettings` → `survey.settings?.thankYouScreen` → `{}` | [thankYouScreen.js:41](../../../02_dashboard/src/thankYouScreen.js#L41) |
+| 完了メッセージの設定解決順 | `survey.thankYouScreenSettings` → `survey.settings?.thankYouScreen` → `{}` | §6.3 |
 | 初期 `<title>` | `SpeedAd - アンケート回答完了`（日本語固定） | [thankYouScreen.html:6](../../../02_dashboard/thankYouScreen.html#L6) |
 | 初期 `<html lang>` | `ja` | [thankYouScreen.html:2](../../../02_dashboard/thankYouScreen.html#L2) |
 | サイドバー余白打ち消し | `body { padding-left: 0 !important }`（インライン `<style>`） | [thankYouScreen.html:13-17](../../../02_dashboard/thankYouScreen.html#L13) |
 | カード最大幅 | `max-w-md`（28rem / 448px） | [thankYouScreen.html:21](../../../02_dashboard/thankYouScreen.html#L21) |
 | 連続回答ボタン `href` 初期 | `#`（JS で `survey-answer.html?...` に上書き） | [thankYouScreen.html:30](../../../02_dashboard/thankYouScreen.html#L30) |
-| 対応 i18n キー数 | 4（`documentTitle` / `title` / `body` / `continuousAnswerButton`） | [messages.js:49-54](../../../02_dashboard/src/services/i18n/messages.js#L49) |
+| 対応 i18n キー数 | 5（`documentTitle` / `title` / `body` / `continuousAnswerButton` / `carryoverTitle`） | [messages.js](../../../02_dashboard/src/services/i18n/messages.js) |
 | **ユーザー向けエラー UI** | **なし**（`console.error` のみ） | [thankYouScreen.js:71](../../../02_dashboard/src/thankYouScreen.js#L71) / §9 |
 | **言語切替 UI** | **なし**（URL `answerLocale` のみで決定） | §9 |
 | **`vi` ロケール辞書** | **未整備**（`thankYouScreen` キーは ja / en / zh-CN / zh-TW の 4 言語のみ） | [messages.js:6](../../../02_dashboard/src/services/i18n/messages.js#L6) / §9 |
@@ -73,8 +74,8 @@ last_reviewed: 2026-04-24
 
 ## 2. 対象画面・関連ファイル
 
-- [02_dashboard/thankYouScreen.html](../../../02_dashboard/thankYouScreen.html)（38 行、単一カード構成、`<script type="module">` で `src/thankYouScreen.js` を読込）
-- [02_dashboard/src/thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js)（75 行、`DOMContentLoaded` で実行される IIFE 相当のモジュール。エクスポート関数なし）
+- [02_dashboard/thankYouScreen.html](../../../02_dashboard/thankYouScreen.html) は単一カードのレイアウトを定義する。
+- [02_dashboard/src/thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js) は `DOMContentLoaded` で初期化する。
 
 **依存モジュール**:
 
@@ -83,8 +84,8 @@ last_reviewed: 2026-04-24
 
 **呼び出し元（本画面に遷移してくるフロー）**:
 
-- [survey-answer.js:2059-2065](../../../02_dashboard/src/survey-answer.js#L2059): アンケート送信完了後に `location.href` で遷移。`surveyId` / `answerLocale` は必須、`continuous=true` は `state.surveyData.plan === 'premium'` のときのみ付与（= プラン判定は呼び出し元側で実施、本画面は純粋に URL 値のみ見る）。
-- 13 番仕様書（`13_survey_answer_screen`）§3.6.1 が呼び出し元の責務範囲を規定。
+- [survey-answer.js](../../../02_dashboard/src/survey-answer.js) が正常送信後に `surveyId` と `answerLocale` を付け、連続回答が可能な場合に `continuous=true` を加える。
+- [回答画面仕様 §5.11.1](13_survey_answer_screen.md#5111-自由記入の当日保持) と同じプラン・設定条件を完了画面でも適用する。
 
 **依存 CDN / アセット**（`thankYouScreen.html` 冒頭）:
 - Tailwind CDN（`plugins=forms,container-queries`、[thankYouScreen.html:8](../../../02_dashboard/thankYouScreen.html#L8)）
@@ -102,6 +103,8 @@ last_reviewed: 2026-04-24
 ---
 
 ## 3. 改訂履歴
+
+- 2026-12-18　通常モックと試用アンケートの連続回答条件を統一し、完了画面の自由記入の選択・解除を追加。
 
 - v2.0 (2026-04-24): 実装トレース型へ全面刷新。`02_dashboard/thankYouScreen.html` + `src/thankYouScreen.js` の 113 行全てを文書化。v1.x までの「本書が正」スタンスを破棄し「画面が正」へ揃える。v1.x で誤記だった「サポート言語は ja/en の 2 言語のみ」を訂正し、実辞書の 4 言語（ja / en / zh-CN / zh-TW）+ `vi` 未整備を §9 に送る。プラン判定の責務が呼び出し元側であることを明示。08 との `thankYouMessage` 構造差分を §9 最重要項目として追跡。
 - v1.x (〜 2026-04-17): 本番要件を先行定義した抽象的仕様書（v1.0.0 〜 v1.2.0）。エラー通知 UI・AA 準拠・RUM 計測等を「未実装」として列挙していたが、本画面 113 行の実装には元から含まれず v2.0 で再分類。
@@ -138,7 +141,8 @@ last_reviewed: 2026-04-24
                   text-gray-600"></p>                      … 初期空文字 → 本文解決順で差込
       </div>
       <div id="continuous-answer-container"
-           class="hidden">                                 … continuous=true のときのみ解除
+           class="hidden">                                 … §5.3 の条件で表示
+        <fieldset id="carryover-choices">…</fieldset>       … 対象の回答があるときだけ JS で追加
         <a id="continuous-answer-button"
            href="#"
            class="mt-4 inline-flex w-full items-center
@@ -163,6 +167,7 @@ last_reviewed: 2026-04-24
 | タイトル | `<h2 id="thank-you-title" class="mt-6 text-center text-3xl font-extrabold text-gray-900">` | お礼見出し。ロゴから `mt-6` の縦余白。 | **初期は空文字**。JS が `thankYouScreen.title` を差し込んで可視化する。 |
 | 本文 | `<p id="thank-you-body" class="mt-2 text-center text-sm text-gray-600">` | タイトル直下の本文。 | **初期は空文字**。JS が優先順（§5.2）で差し込んで可視化する。 |
 | 連続回答コンテナ | `<div id="continuous-answer-container" class="hidden">` | 連続回答ボタンのラッパ。 | **初期 `hidden`**。`continuous=true` かつ関連条件成立時に JS が `hidden` を除去。 |
+| 次回も使用する回答 | `fieldset#carryover-choices` | 見出しと設問別のチェック欄・設問名・今回の回答値を表示する。 | §5.3.1 の条件を満たす場合のみ。 |
 | 連続回答ボタン | `<a id="continuous-answer-button" href="#" class="mt-4 inline-flex w-full ... rounded-full bg-blue-600 ... hover:bg-blue-700">` | 「続けて回答する」ピル型青ボタン。横幅いっぱい。 | 親コンテナの可視性に従属。`href` は初期 `#` で JS が `survey-answer.html?...` に上書き、ラベルは i18n で差込。 |
 
 ### 4.3 レスポンシブ
@@ -224,15 +229,16 @@ last_reviewed: 2026-04-24
 - 08 番仕様書（`08_thank_you_screen_settings_requirements`）§5 データモデルは `Survey.thankYouMessage` を **フラット単言語の文字列** として定義しており、**型が異なる**。本画面（20）のネスト + 多言語構造を正式とし、08 側を後続整合化する（§9-1）。
 
 **`textContent` による代入**:
-- 本文・見出し・ボタンラベルは全て `textContent` で差し込み。ユーザー入力を反映するのは本文のみで、HTML タグが含まれていてもエスケープ不要（そのまま文字として表示される）。
+- 本文・見出し・ボタンラベルと、候補の設問名・回答値は `textContent` で差し込む。HTML タグを含む回答も文字列として表示する。
 
 ### 5.3 連続回答モード [**MVP**]
 
-連続回答ボタンは以下 3 条件の **AND** を全て満たすときのみ可視化される（[thankYouScreen.js:54-58](../../../02_dashboard/src/thankYouScreen.js#L54)）。
+通常モックと試用アンケートで、次の条件をすべて満たすと「続けて回答する」を表示する。
 
-- `isContinuous === true`（= URL の `continuous` が文字列 `'true'` と厳密一致）
-- `surveyId` が真値（非空の文字列）
-- 対象 DOM（`#continuous-answer-container` と `#continuous-answer-button`）が `null` でなく取得できる
+- `surveyId` が空でなく、アンケート定義を取得できた。
+- URL の `continuous` が文字列 `true` と厳密に一致する。
+- 連続回答がオンで `plan` が `premium`（大文字・小文字を問わない）、または設定がなく `plan` が小文字の `premium` と完全一致する。未設定で `Premium` と表記されている場合は表示しない。
+- `#continuous-answer-container` と `#continuous-answer-button` が存在する。
 
 **可視化時の処理**:
 
@@ -240,13 +246,25 @@ last_reviewed: 2026-04-24
 2. `#continuous-answer-button.href` を `survey-answer.html?surveyId={encoded}&answerLocale={encoded}` に設定。両パラメータとも `encodeURIComponent()` で URL エンコード。
 3. `#continuous-answer-button.textContent` に `formatMessage(locale, 'thankYouScreen.continuousAnswerButton')` を差込。
 
-**責務分界**（重要）:
-- **プラン判定（`plan === 'premium'` か否か）は本画面で行わない**。`continuous=true` を URL に付与するかどうかの決定は [survey-answer.js:2062](../../../02_dashboard/src/survey-answer.js#L2062) に集約されている（13 番仕様書 §3.6.1）。本画面は URL 値のみを機械的に解釈する。
-- `allowContinuousAnswer` フラグ（アンケート定義側のフィールド）も本画面では参照されない。
+回答完了画面の設定で同じブラウザに保存した `allowContinuousAnswer` をアンケート定義より優先する。設定の参照順とプランの組み合わせは[回答画面仕様 §5.11.1](13_survey_answer_screen.md#5111-自由記入の当日保持)に従う。オフまたは対象外プランでは URL に `continuous=true` を付けても連続回答を有効にしない。
+
+#### 5.3.1 次回も使用する回答
+
+「続けて回答する」が表示され、連続回答が明示的にオン（`allowContinuousAnswer === true`）のとき、完了メッセージとボタンの間に「次回も使用する回答」を表示する。設定がない場合は自由記入を保持しない。
+
+| 場面 | 表示・操作 |
+|---|---|
+| 候補の表示 | 正常送信した自由記入（`free_answer`、`free_text`、`text`、`textarea`）のうち、空欄以外を 1 設問ずつ表示する。ピンを付けなかった設問も選べる。各行は高さ 44 px 以上とし、チェック欄・設問名・今回の回答値を並べる。 |
+| 初期選択 | その設問で今回と同じ値を保持している場合だけチェックを付ける。回答時にピンをオンにして正常送信した値も該当する。 |
+| 操作 | チェックを付けるとその回答値を直ちに保存し、外すとその設問だけを解除する。「続けて回答する」を押すと同じアンケートの新しい回答画面へ戻る。 |
+| 非表示 | 候補がない場合、保持機能を利用できない場合、候補を受け取らずに完了画面を直接開いた場合、受け取り後に再読み込みした場合は、候補欄を表示しない。「続けて回答する」の判定には影響しない。 |
+| 期限 | 日本時間の翌日午前 0 時に前日分の候補を非表示にする。前日分の回答は復元しない。 |
+
+試用アンケートで社員コード（`employee`）に `00123456` と入力してピンをオンにし、メモ（`memo`）も入力して送信すると、初回は社員コードだけが選択済みになる。担当ブース（`booth`）と来場目的（`purpose`）は選択式なので候補に含めない。
 
 ### 5.4 リダイレクト挙動 [**MVP**]
 
-- 本画面からの **自動リダイレクトは存在しない**。画面は読み込み後、ユーザー操作があるまで静止する。
+- 自動リダイレクトは行わない。チェックを変更しても完了画面に留まる。
 - 連続回答ボタン押下時のみ `<a href="survey-answer.html?surveyId=...&answerLocale=...">` 経由で回答画面へ戻る（通常のリンク遷移）。
 - アンケート定義に `thankYouScreenSettings.redirectUrl` のような外部リダイレクト設定が存在したとしても、**本画面の JS は一切参照しない**（実装に該当コード無し）。外部サイトへの自動遷移機能は本版では未対応（§9）。
 - JSON 読込失敗時も「本画面に留まり i18n デフォルトで描画」する挙動で、自動で他画面へ逃がすフローはない。
@@ -270,10 +288,10 @@ last_reviewed: 2026-04-24
 
 | ロケール | `thankYouScreen` キー整備 | 備考 |
 |----------|---------------------------|------|
-| `ja` | あり（4 キー） | デフォルト・最終フォールバック |
-| `en` | あり（4 キー） | — |
-| `zh-CN` | あり（4 キー） | エイリアス `zh-Hans` 受入 |
-| `zh-TW` | あり（4 キー） | エイリアス `zh-Hant` 受入 |
+| `ja` | あり（5 キー） | デフォルト・最終フォールバック |
+| `en` | あり（5 キー） | — |
+| `zh-CN` | あり（5 キー） | エイリアス `zh-Hans` 受入 |
+| `zh-TW` | あり（5 キー） | エイリアス `zh-Hant` 受入 |
 | `vi` | **無し** | `LOCALE_ALIASES` / `LANGUAGE_LABELS` には定義ありだが `messages.vi.thankYouScreen` キーは **未整備**。指定時は `formatMessage()` の fallbackLocale 経由で `ja` 文言に落ちる（§9-2） |
 
 **切替 UI**:
@@ -286,7 +304,7 @@ last_reviewed: 2026-04-24
 
 ### 6.1 URL クエリパラメータスキーマ
 
-本画面が読み取る唯一の「入力」。localStorage / sessionStorage / Cookie は一切使わない。
+URL からはアンケート ID、連続回答の指定、言語を取得する。回答値の受け渡しと保存については §7.3 を参照。
 
 | パラメータ | 型 | 必須 | 例 |
 |-----------|----|------|-----|
@@ -296,12 +314,15 @@ last_reviewed: 2026-04-24
 
 ### 6.2 期待されるアンケート定義 JSON 形式
 
-`loadSurveyById()` が `data/surveys/{surveyId}.json` から取得し、本画面が参照するフィールドのみ列挙。他のフィールド（設問定義 等）は本画面では一切読まない。
+`loadSurveyById()` が `data/surveys/{surveyId}.json` から取得する主な項目を示す。ブラウザに保存された連続回答の設定は §5.3 の判定に使う。
 
 | フィールド | 型 | 本画面での用途 | 実装参照 |
 |-----------|----|----------------|----------|
-| `thankYouScreenSettings` | object \| undefined | サンクス画面設定の第 1 経路 | [thankYouScreen.js:41](../../../02_dashboard/src/thankYouScreen.js#L41) |
-| `settings.thankYouScreen` | object \| undefined | サンクス画面設定の第 2 経路（上位優先） | 同:41 |
+| `plan` | string | 連続回答の対象プランかを判定 | §5.3 |
+| `allowContinuousAnswer`（設定内またはトップレベル） | boolean または未設定 | 連続回答と当日保持の可否を判定 | §5.3 |
+| `questions` または `details` | array | 自由記入の設問 ID・定義を照合し、設問名を表示 | §5.3.1 |
+| `thankYouScreenSettings` | object \| undefined | 完了メッセージの設定の第 1 候補 | §6.3 |
+| `settings.thankYouScreen` | object \| undefined | 完了メッセージの設定の第 2 候補 | §6.3 |
 | `thankYouScreenSettings.thankYouMessage` | string \| object（多言語） | 本文第 1 候補 | 同:28 / 43 |
 | `thankYouScreenSettings.description` | string \| object（多言語） | 本文第 2 候補 | 同:44 |
 | `defaultAnswerLocale` | string | ロケール第 2 優先 | 同:21 |
@@ -326,7 +347,7 @@ last_reviewed: 2026-04-24
 }
 ```
 
-### 6.3 設定オブジェクトの 2 経路解決
+### 6.3 完了メッセージの設定を参照する順序
 
 ```
 thankYouSettings = survey?.thankYouScreenSettings      // 最優先
@@ -346,6 +367,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 | 見出し文字列 | `#thank-you-title` | `textContent` |
 | 本文文字列 | `#thank-you-body` | `textContent` |
 | 連続回答コンテナ可視性 | `#continuous-answer-container` | `classList.remove('hidden')` |
+| 次回も使用する回答 | `#carryover-choices` | ボタンの前に `fieldset` を追加し、各行の `input.checked` で選択を示す |
 | 連続回答ボタン遷移先 | `#continuous-answer-button` | `href` プロパティ代入 |
 | 連続回答ボタンラベル | `#continuous-answer-button` | `textContent` |
 
@@ -369,8 +391,8 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 
 ### 7.3 セキュリティ
 
-- 本画面は個人情報・認証情報を一切扱わない。localStorage / sessionStorage / Cookie への書込みも無い。
-- 受け取る URL クエリ 3 種（`surveyId` / `continuous` / `answerLocale`）はいずれもサーバー送信や永続化を行わない。
+- 正常送信時の候補は `sessionStorage` に一時保存し、同じタブに一度だけ渡す。アンケート ID、保持期限、タブの識別情報を確認する。別タブや再読み込みで送信直後の候補を再表示しない。
+- 当日分の保持には `localStorage` を使い、アンケート ID と設問 ID で分ける。保持を選んだ回答は同じブラウザで同じアンケートを開いたときに復元する。回答値は URL に含めない。試用には架空の値を使う。
 - 連続回答ボタンの `href` 組立時、`surveyId` と `locale` は `encodeURIComponent()` で **URL パラメータとしてエンコード** される（[thankYouScreen.js:56](../../../02_dashboard/src/thankYouScreen.js#L56)）。
 - 本文は `textContent` で差込のため、アンケート定義 JSON に HTML タグが含まれていても描画時にエスケープされる（= スクリプトインジェクション耐性はある）。
 
@@ -380,7 +402,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 - 現状対応:
   - `<html lang>` の言語属性を確定ロケールに同期。
   - ロゴ画像に `alt="SpeedAd Logo"` を付与。
-  - セマンティック要素（`<h2>` / `<p>` / `<a>`）による構造化。
+  - 候補全体を `fieldset` と `legend` でまとめ、各チェック欄と設問名・回答値を `label` で関連付ける。
 - 未対応（§9）:
   - フォーカス管理（到達時の `<h2>` への初期フォーカス等）
   - 色コントラスト比の WCAG AA 準拠検証
@@ -399,7 +421,8 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 
 - §5.1 URL クエリ 3 種（`surveyId` / `continuous` / `answerLocale`）が正しく読み取られること。
 - §5.2 本文が `thankYouMessage` → `description` → i18n デフォルト `thankYouScreen.body` の優先順でフォールバックすること。見出しは常に i18n 固定 `thankYouScreen.title` が描画されること。
-- §5.3 連続回答ボタンが 3 条件 AND（`continuous === 'true'` AND `surveyId` 非空 AND 該当 DOM 存在）で表示制御されること。`href` が `encodeURIComponent` でエンコード済みであること。
+- §5.3 `premium` のオン・未設定・オフと対象外プランで、ボタンと候補欄の出し分けが正しいこと。URL の変更だけで利用不可の機能が表示されないこと。
+- §5.3.1 試用で社員コードとメモだけが候補になり、選択・解除が次の回答に反映されること。再読み込みで候補が再表示されず、当日中の保存値は残ること。
 - §5.5 ロケールが 4 段階の優先順（`answerLocale` → `defaultAnswerLocale` → `editorLanguage` → `'ja'`）で決定されること。
 - JSON 取得失敗時にサイレントフォールバック（`console.error` 出力、i18n デフォルトで描画、連続回答ボタン非表示）が動作すること。
 
@@ -413,7 +436,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 - §9 Phase 2 全項目
 - WCAG 2.1 Level AA 準拠検証
 - バックエンド API 連携（本画面は JSON 静的配信のみ）
-- プラン判定ロジック（呼び出し元 `survey-answer.js` に集約）
+- サーバー側の契約・権限確認（モックのプラン別表示は §8.1 で確認）
 - 自動リダイレクト機能 / 外部サイト遷移 / 言語切替 UI
 
 ---
@@ -443,7 +466,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 | # | 項目 | 区分 | 概要 |
 |---|------|------|------|
 | 9.2.1 | ユーザー向けエラー通知 UI | 機能追加 | JSON 取得失敗時は現行 `console.error` のみ。トースト / インラインエラー表示を追加。 |
-| 9.2.2 | `vi`（ベトナム語）の i18n 辞書整備 | 機能追加 | `LOCALE_ALIASES` / `LANGUAGE_LABELS` には定義があるが `messages.vi.thankYouScreen` キーは 4 項目ともに **未実装**（[messages.js:6](../../../02_dashboard/src/services/i18n/messages.js#L6)）。4 キー（`documentTitle` / `title` / `body` / `continuousAnswerButton`）のベトナム語訳を追加する。 |
+| 9.2.2 | `vi`（ベトナム語）の i18n 辞書整備 | 機能追加 | `thankYouScreen` の見出し・本文・ボタン・候補欄など 5 キーにベトナム語訳を追加する。 |
 | 9.2.3 | 言語切替 UI | 機能追加 | 現行は URL `answerLocale` で固定。画面内セレクタで切替えできるようにする。 |
 | 9.2.4 | 自動リダイレクト機能 | 機能追加 | `thankYouScreenSettings.redirectUrl` を新設し、設定時は n 秒後に外部サイトへ遷移させる。`target=_blank` ではなく現ウィンドウ遷移。 |
 | 9.2.5 | `aria-*` 属性の体系的付与 | アクセシビリティ | `aria-live="polite"` を本文に付け、動的書換をスクリーンリーダーに通知。`<main>` / `role` の整備。 |
@@ -462,8 +485,8 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 | 回答完了画面 | 本画面の正式名称。`02_dashboard/thankYouScreen.html`。画面ファイル名との整合を優先し本書では「回答完了画面」を使用。 |
 | サンクス画面 | 本画面の互換呼称。08 番や過去ドキュメント・設定オブジェクト名（`thankYouScreenSettings`）で使用される。 |
 | サンクスメッセージ | 作成者が管理画面で入力する「本文」。`thankYouScreenSettings.thankYouMessage`。 |
-| 連続回答モード | URL に `continuous=true` が付いている状態。連続回答ボタンが表示され、押下で同一アンケートの回答画面へ戻る。 |
-| アンケート定義 JSON | `data/surveys/{surveyId}.json`。本画面は `thankYouScreenSettings` / `defaultAnswerLocale` / `editorLanguage` のみ参照。 |
+| 連続回答モード | §5.3 の条件を満たし、同じアンケートへ戻れる状態。回答値の保持には連続回答の明示的なオンが必要。 |
+| アンケート定義 JSON | `data/surveys/{surveyId}.json`。プラン・設定・言語・設問を参照する（§6.2）。 |
 | i18n デフォルト文言 | `messages.js` の `thankYouScreen.*` キー。作成者設定が無いときの最終的な表示文字列。 |
 | ロケール | `ja` / `en` / `zh-CN` / `zh-TW` / `vi` の 5 種（ただし `vi` は `thankYouScreen` キーが未整備）。 |
 
@@ -475,21 +498,23 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 
 | ファイル | 役割 |
 |----------|------|
-| [02_dashboard/thankYouScreen.html](../../../02_dashboard/thankYouScreen.html) | 画面 DOM（38 行） |
-| [02_dashboard/src/thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js) | 画面 JS（75 行） |
+| [02_dashboard/thankYouScreen.html](../../../02_dashboard/thankYouScreen.html) | 完了画面の DOM |
+| [02_dashboard/src/thankYouScreen.js](../../../02_dashboard/src/thankYouScreen.js) | 完了画面の初期化・表示 |
+| [services/answerCarryover.js](../../../02_dashboard/src/services/answerCarryover.js) | プラン・連続回答設定の判定と当日保持 |
+| [ui/answerCarryover.js](../../../02_dashboard/src/ui/answerCarryover.js) | 回答時のピンと完了時の候補の表示・操作 |
 | [02_dashboard/src/utils.js](../../../02_dashboard/src/utils.js) | `resolveDashboardDataPath()` の定義元 |
 | [02_dashboard/src/services/i18n/messages.js](../../../02_dashboard/src/services/i18n/messages.js) | i18n 辞書 + `formatMessage` / `normalizeLocale` / `resolveLocalizedValue` の定義元 |
-| [02_dashboard/src/survey-answer.js](../../../02_dashboard/src/survey-answer.js) | 本画面への遷移 URL を組み立てる呼び出し元（[survey-answer.js:2059-2065](../../../02_dashboard/src/survey-answer.js#L2059)） |
+| [02_dashboard/src/survey-answer.js](../../../02_dashboard/src/survey-answer.js) | 送信後の遷移 URL を組み立てて回答候補を渡す |
 | [02_dashboard/assets/svg/speedad_logo.svg](../../../02_dashboard/assets/svg/speedad_logo.svg) | ロゴ SVG（favicon とカード内で共用） |
 
 ### 11.2 デッドコード / 死フィールド
 
-現時点で本画面実装内に明確なデッドコードは **無い**（113 行の実装は全て現行フロー上で実行される経路に乗っている）。以下は「実装と仕様書間の読みうる差分」。
+設定項目ごとの参照範囲と、初期描画時の注意点を示す。
 
 | 観点 | 実態 | 注 |
 |------|------|------|
 | `thankYouScreenSettings.url` | 本画面は読まない。遷移元 `survey-answer.js:2059` 側のみ `thankYouSettings.url || 'thankYouScreen.html'` で参照 | 本画面が読む必要はないため 20 側 Out-of-scope |
-| `allowContinuousAnswer` フラグ | 本画面は読まない。`continuous=true` 付与判定は `survey-answer.js:2062`（現状は `plan === 'premium'` のみ）に集約 | 責務分界として正（§5.3） |
+| `allowContinuousAnswer` | 回答画面と完了画面で同じ設定を参照する | 未設定とオフは区別する（§5.3） |
 | `<title>` 初期値の日本語固定 | 起動直後の極短時間、ja 以外のユーザーにも日本語タイトルが出る可能性 | 実害軽微。§9 対応候補（チラつき解消） |
 | `textContent` の初期空文字 | `<h2>` `<p>` が空で描画される瞬間がある。初期化が同期的な DOMContentLoaded 直後のため実害はほぼ無い | 実害軽微 |
 
@@ -500,5 +525,5 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 | 番号 | 仕様書 | 本書との関係 |
 |------|--------|--------------|
 | 08 | `08_thank_you_screen_settings_requirements`（リライト版あり） | **管理側**（作成者が表示メッセージを設定する画面）。本書（20）がその設定値を読み取って表示する。データモデル（`thankYouMessage` の型・格納位置）に不整合あり、本書を正として 08 を整合化する（§9-1）。 |
-| 13 | `13_survey_answer_screen` | **呼び出し元**。アンケート送信完了時に本画面へリダイレクト（`survey-answer.js:2059-2065`）。連続回答モードの発動判定（`plan === 'premium'`）もこちら側の責務。 |
+| 13 | [アンケート回答画面](13_survey_answer_screen.md#5111-自由記入の当日保持) | 送信後の遷移元。自由記入のピンと完了画面のチェックで同じ保持値を扱う。 |
 | 17 | `17_thank_you_email_settings_requirements` | **別系統**。送信完了時にメールで届くお礼文面の管理。本画面（20）とはストレージ・描画経路ともに無関係だが、ユーザー体験としては「画面でのお礼」と「メールでのお礼」の両輪になる。 |

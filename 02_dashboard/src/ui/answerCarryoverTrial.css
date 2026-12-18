@@ -1,0 +1,47 @@
+/* 試用操作は通常の回答・完了画面の後ろにまとめる。 */
+.carryover-trial .trial-bar {
+  max-width: 32rem;
+  margin-inline: auto;
+  padding: 0 1rem;
+  color: #4b5563;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.carryover-trial .trial-settings summary {
+  width: fit-content;
+  min-height: 44px;
+  margin-inline: auto;
+  padding: 12px 8px;
+  cursor: pointer;
+}
+
+.carryover-trial .trial-controls,
+.carryover-trial .trial-feedback {
+  padding-bottom: 16px;
+}
+
+.carryover-trial .trial-simulations,
+.carryover-trial .trial-starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.carryover-trial .trial-label {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.carryover-trial .trial-controls button {
+  min-height: 44px;
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.carryover-trial .trial-controls button:disabled {
+  color: #64748b;
+  text-decoration: none;
+  cursor: default;
+}

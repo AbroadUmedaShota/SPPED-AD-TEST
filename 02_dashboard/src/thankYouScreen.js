@@ -1,4 +1,6 @@
 import { resolveDashboardDataPath } from './utils.js';
+import { canAnswerAgain, openAnswerCarryover } from './services/answerCarryover.js';
+import { setupCarryoverCompletion } from './ui/answerCarryover.js';
 import {
     formatMessage,
     normalizeLocale,
@@ -49,6 +51,16 @@ function renderThankYouPage({ surveyId, locale, survey, isContinuous }) {
     }
     if (bodyEl) {
         bodyEl.textContent = thankYouBody;
+    }
+
+    if (survey) {
+        if (survey.mockAnswerCarryover) document.body.classList.add('carryover-trial');
+        isContinuous = isContinuous && canAnswerAgain(survey, surveyId);
+        const store = openAnswerCarryover(surveyId, survey);
+        if (store.definitions.size || survey.mockAnswerCarryover) {
+            const sample = surveyId === 'carryover_demo' && new URLSearchParams(window.location.search).get('sample') === 'c';
+            setupCarryoverCompletion({ store, surveyId, survey, button, isContinuous, sample });
+        }
     }
 
     if (isContinuous && surveyId && container && button) {

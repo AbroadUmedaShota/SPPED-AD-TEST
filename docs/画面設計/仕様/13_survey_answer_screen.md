@@ -1,17 +1,17 @@
 ---
 owner: product
 status: draft
-last_reviewed: 2026-04-24
+last_reviewed: 2026-12-18
 ---
 
 # アンケート回答画面 要件定義書
 
 > **TL;DR**
-> - 対象は `02_dashboard/survey-answer.html`（167 行）と `02_dashboard/src/survey-answer.js`（2,244 行）。本書は現行実装を根拠にする「実装トレースドキュメント」である。
+> - 対象は [survey-answer.html](../../../02_dashboard/survey-answer.html) と [survey-answer.js](../../../02_dashboard/src/survey-answer.js)。自由記入の当日保持は [判定・保存処理](../../../02_dashboard/src/services/answerCarryover.js) と [画面操作](../../../02_dashboard/src/ui/answerCarryover.js) を完了画面と共有する。
 > - v1.x 系の抽象記述（モーダル遷移の Mermaid 図・プラン区分 3 段宣言・未実装項目 20 件の対外提出版）はすべて破棄し、`16_bizcard_settings_requirements.md` と同方針で「画面が正（実装に書かれていないことは要件化しない）」へ刷新した。
 > - 設問タイプは `normalizeQuestionType()` で **12 種**（`free_answer` / `single_answer` / `multi_answer` / `dropdown` / `number_answer` / `rating_scale` / `matrix_sa` / `matrix_ma` / `date_time` / `handwriting_space` / `explanation_card` / `image_upload`）にマッピングされる。`rating_scale` は段階数カスタムをクライアント側で制限せず、`meta.ratingScaleConfig.points` をそのまま描画する。
-> - 保存系は `localStorage` 一辺倒で、実送信 API は未接続。送信処理 `simulateUpload()` は 200ms 周期の擬似プログレスのみで常に成功を返し、`catch` 節はデッドパス。
-> - 回答データ保存キー `survey_response_{surveyId}_{timestamp}`、ドラフト保存キー `survey_draft_{surveyId}_{sessionId}`、プレビュー入力ソース `localStorage.surveyPreviewData` の 3 種が全ての永続層。
+> - モックの送信は `simulateUpload()` で再現する。通常モックの送信済み回答・下書きと、次回の回答に使う自由記入の保存は別に扱う（§6.5）。
+> - プレミアムプランで連続回答を明示的にオンにすると、回答画面のピンまたは完了画面のチェックで自由記入を当日中だけ引き継げる。未設定の場合は `plan` が小文字の `premium` のときだけ従来の「続けて回答する」を表示する（§5.11.1）。
 > - 死参照・死関数を §11 / §13 に 18 件集約。`survey-page-header` / `survey-header-text` の HTML 側欠落、`header-unpinned` CSS の呼び出し元不在、`state.idleTimer` / `isIdle` の未使用、`t('survey.tapToCapture')` 未定義キー、`setupHeaderScrollBehavior()` no-op、`setupLeaveConfirmation()` 内の `beforeunload` 未登録等を含む。
 
 ## 1. 概要
@@ -67,7 +67,7 @@ last_reviewed: 2026-04-24
 | `handwriting_space` デフォルト高さ | 200px（`meta.handwritingConfig.canvasHeight` 省略時） | [survey-answer.js:1563-1564](../../../02_dashboard/src/survey-answer.js#L1563) |
 | `handwriting_space` 線幅 | 初期 5、範囲 1〜20（`<input type="range">`） | [survey-answer.js:1580](../../../02_dashboard/src/survey-answer.js#L1580) |
 | 対応言語 | `ja` / `en` / `zh-CN` / `zh-TW` / `vi` の 5 種 | [messages.js:16-22](../../../02_dashboard/src/services/i18n/messages.js#L16) |
-| 連続回答フラグ付与条件 | `state.surveyData.plan === 'premium'` | [survey-answer.js:2062](../../../02_dashboard/src/survey-answer.js#L2062) |
+| 連続回答フラグ付与条件 | プレミアムプランで明示的にオン、または未設定で `plan` が小文字の `premium` | §5.11.1 |
 | サンクス画面 URL 既定 | `thankYouScreen.html` | [survey-answer.js:2059](../../../02_dashboard/src/survey-answer.js#L2059) |
 | Pull-to-Refresh 抑止 | `document.body.style.overscrollBehaviorY = 'contain'` | [survey-answer.js:2185](../../../02_dashboard/src/survey-answer.js#L2185) |
 | 必須未入力エラー強調スタイル | `.border-error.border-2`（fieldset に付与） | [survey-answer.js:1979-1981](../../../02_dashboard/src/survey-answer.js#L1979) |
@@ -75,7 +75,7 @@ last_reviewed: 2026-04-24
 | **`beforeunload` 警告** | **未実装**（`setupLeaveConfirmation()` 内は `popstate` + `click` のみ） | [survey-answer.js:2135-2182](../../../02_dashboard/src/survey-answer.js#L2135) / §11-2 |
 | **OCR 言語判別** | **ダミー表示のみ**（「OCR言語: 日本語 (ダミー)」固定） | [survey-answer.js:743](../../../02_dashboard/src/survey-answer.js#L743) / §11-3 |
 | **名刺必須/任意の送信前確認** | **未実装**（送信バリデーションでは参照しない） | §11-4 |
-| **`state.surveyData.plan` 判定の単独性** | `=== 'premium'` 単独判定、`allowContinuousAnswer` 不参照 | [survey-answer.js:2062](../../../02_dashboard/src/survey-answer.js#L2062) / §11-5 |
+| 自由記入の当日保持 | `premium`（大文字・小文字を問わない）かつ `allowContinuousAnswer === true` | §5.11.1 |
 
 ---
 
@@ -103,6 +103,8 @@ last_reviewed: 2026-04-24
 ---
 
 ## 3. 改訂履歴
+
+- 2026-12-18　通常モックと試用アンケートの連続回答条件、自由記入のピン操作、完了画面との受け渡しを更新。
 
 - v2.0 (2026-04-24): 実装トレース型へ全面刷新。現行 `survey-answer.js` 2,244 行を正本とし、v1.x で定義していた「モーダル遷移 Mermaid 図」「プラン区分 3 段」「対外提出用 変更履歴 9 段」等の抽象記述はすべて破棄。12 設問タイプの描画ロジック・バリデーション・多言語抽出・ドラフト保存・名刺アップロードフロー・プレビュー分岐・送信後遷移を §5 / §6 に展開し、実装ギャップ 18 件を §11 に集約。
 - v1.x (〜 2026-04-17): 対外提出版レビュー反映の抽象的仕様書（567 行）。モーダル閉じる手段・プラン別 `continuous` フラグ・WCAG スコープ外宣言等を含むが、実装の `createQuestionElement()` switch 分岐や `normalizeQuestionType()` の 11 分岐については未文書化だった。v2.0 で `_archive` 相当として破棄。
@@ -577,7 +579,7 @@ last_reviewed: 2026-04-24
 
 ### 5.7 回答送信処理 [**MVP**]
 
-`handleSubmit()`（[survey-answer.js:1998-2074](../../../02_dashboard/src/survey-answer.js#L1998)）:
+[survey-answer.js](../../../02_dashboard/src/survey-answer.js) の `handleSubmit()`。以下は通常モックの流れ。試用アンケートでは通常の送信済み回答・下書きを作らず、§5.11.1 の当日保持と完了画面への遷移を試せる。
 
 1. `state.isSubmitting` が true なら即 return（二重送信防止）。
 2. `validateForm()` で全設問の `required` チェック。失敗なら `showToast(t('common.required'))`（日本語時「必須項目を入力してください。」）+ return。
@@ -597,11 +599,11 @@ last_reviewed: 2026-04-24
 8. サンクス画面遷移先解決:
    - `thankYouSettings = surveyData.thankYouScreenSettings || surveyData.settings?.thankYouScreen || {}`
 9. **プレビュー分岐**: `state.isPreviewMode === true` の場合、`document.open() / document.write(...) / document.close()` で現在ページを完了画面で置換（「回答完了」+ thankYouMessage + 「※ プレビューモードのため回答データは送信されていません」）。`return`。
-10. **本番**: URL を以下の順で組み立て遷移:
+10. **通常の回答画面**では以下の順で遷移先を組み立てる。
     - `thankYouUrl = thankYouSettings.url || 'thankYouScreen.html'`
     - `+= '?surveyId=' + state.surveyId`
     - `+= '&answerLocale=' + encodeURIComponent(getCurrentLocale())`
-    - `surveyData.plan === 'premium'` の場合のみ `+= '&continuous=true'`
+    - §5.11.1 の「続けて回答する」が表示対象の場合のみ `&continuous=true` を付ける。回答値は URL に含めない。
     - `window.location.href = thankYouUrl`
 11. `catch`: `displayError(t('surveyAnswer.submitFailed'))`（「回答の送信に失敗しました。」）、`isSubmitting = false`、`submitSurveyButton.disabled = false`、`showSubmittingModal(false)`。**`simulateUpload()` は常に成功するため、この catch 節は事実上デッドパス**（§11-1）。
 
@@ -670,9 +672,35 @@ last_reviewed: 2026-04-24
 
 送信成功後の遷移は §5.7 step 9〜10 参照。
 
-- **本番**: `thankYouScreenSettings.url || 'thankYouScreen.html'` に `?surveyId={id}&answerLocale={locale}[&continuous=true]` を付与して `window.location.href` 遷移。
+- **通常モック**では `thankYouScreenSettings.url || 'thankYouScreen.html'` に `?surveyId={id}&answerLocale={locale}[&continuous=true]` を付けて遷移する。試用では `thankYouScreen.html` に遷移する。
 - **プレビュー**: `document.write()` で現在ページを置換。ブラウザの戻るでアンケート画面には戻れない（document 全置換のため）。
 - **送信失敗**: `#error-container` にエラー文言を表示（`displayError()` 呼出でフォーム非表示）。送信ボタンが非表示領域にあるわけではないが、フォームが消えるため再送信導線は実質見えない。§11-20。
+
+#### 5.11.1 自由記入の当日保持
+
+通常モックと[試用アンケート（#395）](https://github.com/AbroadUmedaShota/SPPED-AD-TEST/issues/395)で同じ判定を使う。回答完了画面の設定で、同じブラウザに保存した `thankYouScreenSettings_{surveyId}` の `allowContinuousAnswer`（真偽値）を優先する。保存値がなければ、アンケート定義の `settings.thankYouScreen.allowContinuousAnswer` → `thankYouScreenSettings.allowContinuousAnswer` → `allowContinuousAnswer` の順に参照する。値がどこにもない場合は未設定となり、明示的に保存したオフと区別する。
+
+| プラン | 連続回答の設定 | 完了画面の「続けて回答する」 | 回答時のピン・完了時の候補・当日保持 |
+|---|---|---|---|
+| `premium`（大文字・小文字を問わない） | オン（`true`） | 表示 | 利用可 |
+| `premium`（小文字で完全一致） | 未設定 | 表示 | 利用不可 |
+| `Premium` など大文字を含む表記 | 未設定 | 非表示 | 利用不可 |
+| プレミアムプラン | オフ（`false`） | 非表示 | 利用不可 |
+| その他のプラン | 設定を問わない | 非表示 | 利用不可 |
+
+対象は設問 ID で一意に識別できる 1 行・複数行の自由記入（`free_answer`、`free_text`、`text`、`textarea`）。試用では社員コード（`employee`）とメモ（`memo`）が該当する。担当ブース（`booth`、単一選択）と来場目的（`purpose`、複数選択）、名刺・連絡先の専用入力欄、画像、手書きは対象外。作成画面からの `?preview=1` では保持を行わない。
+
+| 場面 | 表示・操作 |
+|---|---|
+| 回答開始 | 対象の設問番号の横に 44 × 44 px のピンを表示する。初回はグレーの線画でオフ。保存値を復元した設問は青いピンでオンを示す。入力済みの値や復元した下書きを優先する。 |
+| ピン操作 | 「次回も使用する」のオン・オフを `aria-pressed` で示す。ピンを押しても設問は開閉しない。オンにした時点では保存せず、オフにすると保存を直ちに解除して今回の入力を残す。言語を切り替えても入力とピンの選択を維持する。 |
+| 送信 | 正常送信時にピンがオンの設問を最新の入力値で保存する。空欄にして送信した場合はその設問の保存を解除する。社員コード `00123456` は先頭のゼロを保つ。入力エラーや送信失敗で保存値を更新しない。 |
+| 回答完了 | ピンの選択にかかわらず、空欄以外の対象設問を[「次回も使用する回答」](20_thank_you_completion_screen.md#531-次回も使用する回答)に表示する。完了画面からも設問ごとに保存・解除できる。 |
+| 次の回答 | 「続けて回答する」、別タブ、QR、再読み込み、ブラウザ再起動で同じアンケートを開くと、その時点で有効な保存値を復元する。別タブで更新・解除された設問は編集中の値を残し、ピンをオフにして古い内容での自動上書きを防ぐ。 |
+
+保存範囲は同じ端末・ブラウザプロファイル・オリジン内の同じアンケートに限る。設問の表示順に依存せず、削除・変更された設問には復元しない。日本時間の翌日午前 0 時に失効し、編集中は現在の入力を残してピンを解除する。保存機能が使えない場合は当日保持を行わない。連続回答をオフにして開き直すと、そのアンケートの当日保持と受け渡し用の候補を削除する。
+
+試用アンケートでは画面末尾に「試用メニュー」を折りたたんで表示する。名刺撮影と手入力は試用案内を表示し、送信失敗のシミュレーションでは入力を残して再試行できる。
 
 ### 5.12 動的カラー更新 [**Nice**]
 
@@ -710,7 +738,7 @@ last_reviewed: 2026-04-24
   "id": "sv_xxx",
   "displayTitle": "...",              // string | {ja: "...", en: "..."} （多言語テキストオブジェクト）
   "description": "...",
-  "plan": "premium",                  // 連続回答フラグ判定に使用 (§5.7)
+  "plan": "premium",                  // 連続回答と当日保持の判定に使用（§5.11.1）
   "defaultAnswerLocale": "ja",        // 初期表示ロケール
   "editorLanguage": "ja",             // defaultAnswerLocale 無いときのフォールバック
   "settings": {
@@ -720,6 +748,7 @@ last_reviewed: 2026-04-24
   "languages": ["ja"],                // 同上 (legacy)
   "thankYouScreenSettings": {         // または settings.thankYouScreen
     "url": "thankYouScreen.html",
+    "allowContinuousAnswer": true,     // 未設定と false は区別する（§5.11.1）
     "thankYouMessage": "..."          // string | 多言語オブジェクト
   },
   "questions": [
@@ -793,7 +822,9 @@ last_reviewed: 2026-04-24
 | `surveyPreviewData` | localStorage | （アンケート作成画面側で書込） | `loadSurveyData()` プレビューモード時 | 対象外 |
 | `survey_draft_{surveyId}_{sessionId}` | localStorage | `saveDraft()` 30 秒毎 | `checkForDraft()` ページロード時 | 送信完了時 / ドラフト破棄時 |
 | `survey_response_{surveyId}_{timestamp}` | localStorage | `handleSubmit()` 送信時 | （なし、送信後読まれない） | （なし、自動削除されない、§11-22） |
-| `sessionStorage` | — | 本画面では未使用 | — | — |
+| `thankYouScreenSettings_{surveyId}` | localStorage | 回答完了画面の設定を保存したとき | 連続回答の設定を参照 | 当日保持とは独立 |
+| `speedAd.answerCarryover.v2.{surveyId}` | localStorage | ピンをオンにした回答の正常送信時、完了画面のチェック変更時 | 同じアンケートの回答・完了画面 | 個別解除、期限切れ、設問変更時 |
+| `speedAd.answerCarryover.v2.{surveyId}` | sessionStorage | 正常送信直後に完了画面の候補を渡すとき | 同じタブの完了画面で一度だけ | 候補の受け取り時 |
 
 ---
 
@@ -912,8 +943,10 @@ last_reviewed: 2026-04-24
 - [ ] §5.4.2 手入力の 2 段階保存が動作する
 - [ ] §5.6 多言語切替で設問文 / 選択肢ラベル / UI ラベルがすべて切り替わる
 - [ ] §5.6.2 単一言語アンケートで `#language-switcher-container` が非表示になる
-- [ ] §5.7 送信成功で `localStorage.survey_response_{id}_{ts}` に保存、ドラフト削除、`thankYouScreen.html?...` 遷移
-- [ ] §5.7 `plan === 'premium'` の場合のみ `continuous=true` が付与される
+- [ ] §5.7 通常モックの送信成功で `localStorage.survey_response_{id}_{ts}` に保存し、ドラフト削除後に完了画面へ遷移する
+- [ ] §5.11.1 プランと連続回答設定の組み合わせごとに、`continuous=true` の付与とピンの表示が表の条件に一致する
+- [ ] 設定画面で連続回答を保存後、同じブラウザで開き直すと新しい設定を反映する
+- [ ] 自由記入だけを保持し、送信失敗・別タブの変更・解除・日本時間の翌日午前 0 時に古い値を自動保存しない
 - [ ] §5.8 30 秒自動保存と `#draft-restore-modal` 復元が動作する
 - [ ] §5.9 ブラウザバック・外部リンクで離脱確認モーダルが出る
 - [ ] §5.10 プレビュー時は `document.write()` で完了画面が出る
@@ -937,14 +970,15 @@ last_reviewed: 2026-04-24
 | A7 | `handwriting_space` でペン → 消しゴム → undo → redo | それぞれ期待通り動作、canvas の `toDataURL()` が `state.answers[qid]` に格納 |
 | A8 | 30 秒放置後、ブラウザバック | `#leave-confirm-modal` 表示、「留まる」で現在ページ維持 |
 | A9 | 別タブで同じアンケートを開く | `sessionId` が別値なのでドラフトは独立、互いに干渉しない |
-| A10 | `plan === 'premium'` のアンケートを送信完了 | `thankYouScreen.html?surveyId=xxx&answerLocale=ja&continuous=true` へ遷移 |
+| A10 | `premium` で連続回答オン・未設定・オフを順に確認 | オンと未設定で `continuous=true` を付ける。オンのときだけ自由記入にピンを表示する |
+| A10a | 試用で社員コードのみピンをオンにし、担当ブース・メモ・来場目的も入力して送信 | 完了画面では社員コードが選択済み、メモが未選択。続けて回答すると社員コードだけを復元する |
 | A11 | 言語切替で `en` 選択 | 設問文・選択肢・UI ラベルが英語化、入力済み値は保持 |
 
 ---
 
 ## 11. 将来計画（Phase 2 以降）
 
-本画面の実装ギャップ 31 件。番号が小さいほど優先度が高い。
+実装上の課題と対応状況。各節から参照するため、対応済みの項目も番号を維持する。
 
 1. **実送信 API 未実装（最重要）**: `simulateUpload()` は 200ms 周期の擬似プログレスで常に成功。`handleSubmit()` の `catch` 節はデッドパス。実サーバ連携時は POST エンドポイント定義、認証ヘッダ、レスポンス形式、リトライ、指数バックオフを別途設計する必要がある。
 
@@ -954,7 +988,7 @@ last_reviewed: 2026-04-24
 
 4. **名刺必須/任意の送信前確認未実装**: アンケート設定に名刺必須フラグがあっても、`handleSubmit()` は `state.answers.bizcardImages` を参照しない。送信前に未添付確認モーダルを出す仕様は作成側の設定項目と合わせて別途実装。
 
-5. **連続回答の `allowContinuousAnswer` 不参照**: `state.surveyData.plan === 'premium'` 単独判定で `continuous=true` を付与（[survey-answer.js:2062](../../../02_dashboard/src/survey-answer.js#L2062)）。アンケート作成画面の `allowContinuousAnswer` 設定（`17_thank_you_email_settings_requirements` / 旧 `08_thank_you_screen_settings`）は参照していない。
+5. **連続回答のプラン・設定判定（対応済み）**　通常モックと試用で §5.11.1 の判定を共用する。
 
 6. **死スタイル `.header-unpinned`**: `survey-answer.html:46-49` に定義されているが、対応する要素の ID `#survey-page-header` が HTML に存在せず、`setupHeaderScrollBehavior()` は `// Header has been removed.` の空実装（[survey-answer.js:2131-2133](../../../02_dashboard/src/survey-answer.js#L2131)）。CSS とコメントアウトされた呼出し（同:190）も含めて削除候補。
 
@@ -1020,7 +1054,7 @@ last_reviewed: 2026-04-24
 | ドラフト | 30 秒間隔の自動保存データ。画像系の `bizcardImages` のみ除外 |
 | `state.answers` | `{questionId: value \| value[]}` + 特殊キー `bizcardImages` / `manualBizcardInfo` |
 | `state.hasUnsavedChanges` | 自動保存スキップと離脱警告の両方で使う「変更あり」フラグ |
-| 連続回答 (`continuous=true`) | サンクス画面で「続けて回答する」導線を有効化するクエリ。`plan === 'premium'` 単独判定 |
+| 連続回答（`continuous=true`） | 同一アンケートへの再回答を要求するクエリ。ボタン表示と当日保持の条件は §5.11.1 を参照 |
 | `normalizeQuestionType()` | `rawType` を 11 種の正規化キー（+ `rating_scale` は passthrough）にマップ |
 | `resolveSurveyText()` | アンケート定義内の多言語テキストオブジェクトを現在ロケール向けに解決 |
 | `t()` | 静的 UI ラベル用の翻訳関数。`formatMessage` に委譲 |
@@ -1107,8 +1141,8 @@ last_reviewed: 2026-04-24
 
 - **`01_survey_creation_requirements`（アンケート作成画面）**: 本画面の入力となる設問定義 JSON を生成する。設問タイプ別の `meta` 構造（`ratingScaleConfig` / `dateTimeConfig` / `handwritingConfig` / `validation.text.minLength` 等）は作成画面の責務。本書 §5.2 の各タイプはこの作成画面の出力を受けて描画する。作成画面側が `?preview=1` 付きで本画面を開く経路も規定。
 - **`16_bizcard_settings_requirements`（名刺データ化設定画面）**: 本画面の「名刺撮影ボタン」「手入力ボタン」で取得した画像・情報を、管理者側の名刺データ化依頼対象として扱う。本画面は取得のみを担当し、データ化プラン・料金・OCR は対象外。
-- **`17_thank_you_email_settings_requirements` / 旧 `08_thank_you_screen_settings`（サンクス画面・お礼メール設定）**: 送信後の遷移先 `thankYouScreenSettings.url` とサンクスメッセージ `thankYouMessage` の定義元。本書 §5.7 / §5.11 の遷移先解決がこの設定に依存する。`allowContinuousAnswer` は §11-5 で未参照として追跡中。
-- **`20_thank_you_completion_screen`（回答完了画面）**: 本画面からの遷移先。`?surveyId=...&answerLocale=...&continuous=true` のクエリを受け取って連続回答導線を切り替える責務。
-- **`11_plan_feature_restrictions`（プラン別機能制限）**: `rating_scale` の段階数カスタム可否、多言語対応可否、手書きスペース可否等は作成画面側でプラン制限を適用する前提。本画面は制限ロジックを持たず、受け取ったアンケート定義をそのまま描画する。齟齬が出た場合は 11 側が優先。
+- **[08 回答完了画面の設定](08_thank_you_screen_settings.md)** で連続回答の可否と完了メッセージを管理する。お礼メールの設定は別機能。
+- **[20 回答完了画面](20_thank_you_completion_screen.md)** で §5.11.1 の条件に従って「続けて回答する」と「次回も使用する回答」を表示する。
+- **`11_plan_feature_restrictions`（プラン別機能制限）**　設問作成時の制限は作成画面で適用し、回答画面では定義をもとに描画する。連続回答と当日保持については §5.11.1 でプランを確認する。
 - **`15_help_center_requirements` / `16_bizcard_settings_requirements`**: 本書の「実装トレース型」スタイルの参照元。
 - **`docs/画面設計/仕様/_archive/` 配下**: v1.x までの「本書が正、実装は参考」スタンスの名残。本書 v2.0 で参照を切り、実装変更後に本書のみ更新する運用へ切替済み。
