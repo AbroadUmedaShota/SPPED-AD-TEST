@@ -128,7 +128,7 @@ last_reviewed: 2026-12-18
 <body class="bg-gray-50">
   <div class="min-h-screen flex items-center justify-center
               bg-blue-50 py-12 px-4 sm:px-6 lg:px-8">      … 外枠: 画面全高・上下中央配置
-    <div class="max-w-md w-full space-y-8 p-10
+    <div class="max-w-md w-full space-y-4 p-10
                 bg-white rounded-lg shadow-xl">            … メインカード (max 448px)
       <div>
         <img class="mx-auto h-12 w-auto"
@@ -142,14 +142,14 @@ last_reviewed: 2026-12-18
       </div>
       <div id="continuous-answer-container"
            class="hidden">                                 … §5.3 の条件で表示
-        <fieldset id="carryover-choices">…</fieldset>       … 対象の回答があるときだけ JS で追加
         <a id="continuous-answer-button"
            href="#"
-           class="mt-4 inline-flex w-full items-center
+           class="inline-flex w-full items-center
                   justify-center rounded-full
                   bg-blue-600 px-5 py-3 text-sm
                   font-semibold text-white shadow-sm
                   hover:bg-blue-700"></a>                  … href/テキストは JS で差込
+        <fieldset id="carryover-choices">…</fieldset>       … 対象の回答があるときだけ JS で追加
       </div>
     </div>
   </div>
@@ -162,13 +162,13 @@ last_reviewed: 2026-12-18
 | セクション | セレクタ / クラス | 役割 | 初期可視性 |
 |------------|-------------------|------|-----------|
 | 外枠 | `<div class="min-h-screen flex items-center justify-center bg-blue-50 py-12 px-4 sm:px-6 lg:px-8">` | ビューポート全高を確保しカードを縦横中央に配置。背景は `<body>` の `bg-gray-50` より淡い青（`bg-blue-50`）を重ねる。 | 常時表示 |
-| メインカード | `<div class="max-w-md w-full space-y-8 p-10 bg-white rounded-lg shadow-xl">` | `max-w-md`（448px）の白カード。`space-y-8` で「ロゴ+タイトル+本文」ブロックと「連続回答コンテナ」の縦間隔を確保。 | 常時表示 |
+| メインカード | `<div class="max-w-md w-full space-y-4 p-10 bg-white rounded-lg shadow-xl">` | `max-w-md`（448px）の白カード。完了メッセージと連続回答ボタンの間隔は 16 px。 | 常時表示 |
 | ロゴ | `<img class="mx-auto h-12 w-auto">` | SpeedAd ロゴ。高さ `h-12`、横幅はアスペクト比追従。中央寄せ。 | 常時表示 |
 | タイトル | `<h2 id="thank-you-title" class="mt-6 text-center text-3xl font-extrabold text-gray-900">` | お礼見出し。ロゴから `mt-6` の縦余白。 | **初期は空文字**。JS が `thankYouScreen.title` を差し込んで可視化する。 |
 | 本文 | `<p id="thank-you-body" class="mt-2 text-center text-sm text-gray-600">` | タイトル直下の本文。 | **初期は空文字**。JS が優先順（§5.2）で差し込んで可視化する。 |
 | 連続回答コンテナ | `<div id="continuous-answer-container" class="hidden">` | 連続回答ボタンのラッパ。 | **初期 `hidden`**。`continuous=true` かつ関連条件成立時に JS が `hidden` を除去。 |
+| 連続回答ボタン | `<a id="continuous-answer-button" href="#" class="inline-flex w-full ... rounded-full bg-blue-600 ... hover:bg-blue-700">` | 「続けて回答する」ピル型青ボタン。横幅いっぱい。 | 親コンテナの可視性に従属。`href` は初期 `#` で JS が `survey-answer.html?...` に上書き、ラベルは i18n で差込。 |
 | 次回も使用する回答 | `fieldset#carryover-choices` | 見出しと設問別のチェック欄・設問名・今回の回答値を表示する。 | §5.3.1 の条件を満たす場合のみ。 |
-| 連続回答ボタン | `<a id="continuous-answer-button" href="#" class="mt-4 inline-flex w-full ... rounded-full bg-blue-600 ... hover:bg-blue-700">` | 「続けて回答する」ピル型青ボタン。横幅いっぱい。 | 親コンテナの可視性に従属。`href` は初期 `#` で JS が `survey-answer.html?...` に上書き、ラベルは i18n で差込。 |
 
 ### 4.3 レスポンシブ
 
@@ -250,7 +250,7 @@ last_reviewed: 2026-12-18
 
 #### 5.3.1 次回も使用する回答
 
-「続けて回答する」が表示され、連続回答が明示的にオン（`allowContinuousAnswer === true`）のとき、完了メッセージとボタンの間に「次回も使用する回答」を表示する。設定がない場合は回答を保持しない。
+「続けて回答する」が表示され、連続回答が明示的にオン（`allowContinuousAnswer === true`）のとき、完了メッセージの直下にボタンを置き、その下に 24 px の余白を空けて「次回も使用する回答」を表示する。設定がない場合は回答を保持しない。
 
 | 場面 | 表示・操作 |
 |---|---|
@@ -369,7 +369,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 | 見出し文字列 | `#thank-you-title` | `textContent` |
 | 本文文字列 | `#thank-you-body` | `textContent` |
 | 連続回答コンテナ可視性 | `#continuous-answer-container` | `classList.remove('hidden')` |
-| 次回も使用する回答 | `#carryover-choices` | ボタンの前に `fieldset` を追加し、各行の `input.checked` で選択を示す |
+| 次回も使用する回答 | `#carryover-choices` | ボタンの後に `fieldset` を追加し、各行の `input.checked` で選択を示す |
 | 連続回答ボタン遷移先 | `#continuous-answer-button` | `href` プロパティ代入 |
 | 連続回答ボタンラベル | `#continuous-answer-button` | `textContent` |
 
@@ -424,6 +424,7 @@ thankYouSettings = survey?.thankYouScreenSettings      // 最優先
 - §5.1 URL クエリ 3 種（`surveyId` / `continuous` / `answerLocale`）が正しく読み取られること。
 - §5.2 本文が `thankYouMessage` → `description` → i18n デフォルト `thankYouScreen.body` の優先順でフォールバックすること。見出しは常に i18n 固定 `thankYouScreen.title` が描画されること。
 - §5.3 `premium` のオン・未設定・オフと対象外プランで、ボタンと候補欄の出し分けが正しいこと。URL の変更だけで利用不可の機能が表示されないこと。
+- §5.3.1 全形式の試用で、完了メッセージ、連続回答ボタン、回答候補の順に表示され、12 問回答後も 320 × 568 px でスクロールせずにボタンを押せること。
 - §5.3.1 試用で回答した 4 問すべてが候補になり、選択・解除が次の回答に反映されること。再読み込みで候補が再表示されず、当日中の保存値は残ること。
 - §5.5 ロケールが 4 段階の優先順（`answerLocale` → `defaultAnswerLocale` → `editorLanguage` → `'ja'`）で決定されること。
 - JSON 取得失敗時にサイレントフォールバック（`console.error` 出力、i18n デフォルトで描画、連続回答ボタン非表示）が動作すること。

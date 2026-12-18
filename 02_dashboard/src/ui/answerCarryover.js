@@ -190,13 +190,15 @@ export function setupCarryoverCompletion({ store, surveyId, survey, button, isCo
     controls.set(id, checkbox);
     group.append(label);
   }
-  if (isContinuous && store.available && controls.size) button.before(group);
 
   const notice = document.createElement('p');
   notice.setAttribute('role', 'status');
   notice.textContent = formatMessage(locale, 'thankYouScreen.carryoverSkipped');
   notice.hidden = true;
-  if (isContinuous) button.before(notice);
+  if (isContinuous) {
+    button.after(notice);
+    if (store.available && controls.size) notice.after(group);
+  }
 
   function syncSelection() {
     notice.hidden = !store.skipped;
