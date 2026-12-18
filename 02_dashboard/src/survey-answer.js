@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 DOMElements.bizcardManualButton.addEventListener('click', openManualInputModal);
             }
         } else if (state.carryover) {
-            // 共有端末の試用では通常のドラフト・回答履歴を作成しない。
+            // 試用では通常のドラフト・回答履歴を作成しない。
             document.body.classList.add('carryover-trial');
             DOMElements.surveyForm.autocomplete = 'off';
             DOMElements.surveyForm.addEventListener('submit', event => event.preventDefault());
@@ -357,9 +357,7 @@ async function loadSurveyData() {
         state.surveyData = await response.json();
         if (state.surveyData.mockAnswerCarryover) {
             // 完了画面と同じ、型や選択肢を正規化する前の定義を照合する。
-            state.carryover = openAnswerCarryover(
-                state.surveyId, state.surveyData, 'answer', canAnswerAgain(state.surveyData),
-            );
+            state.carryover = openAnswerCarryover(state.surveyId, state.surveyData);
         }
     }
 
@@ -2361,7 +2359,7 @@ async function handleSubmit() {
                 DOMElements.surveyForm.querySelector('[aria-invalid="true"]')?.focus();
                 return;
             }
-            state.carryover.saveSuccessfulAnswer(finalAnswers.answers, state.carryoverForm.selected);
+            await state.carryover.saveSuccessfulAnswer(finalAnswers.answers, state.carryoverForm.selected);
             const params = new URLSearchParams({ surveyId: state.surveyId, answerLocale: getCurrentLocale() });
             if (canAnswerAgain(state.surveyData)) params.set('continuous', 'true');
             window.location.replace(`thankYouScreen.html?${params}`);

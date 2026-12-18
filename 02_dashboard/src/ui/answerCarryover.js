@@ -8,27 +8,26 @@ function statusLine(parent, before) {
   return line;
 }
 
-function watchExpiry(store, expire) {
-  const check = () => {
-    if (store.expired) expire();
-  };
-  if (store.values.size) {
-    const timer = window.setTimeout(check, Math.max(0, store.expiresAt - Date.now()));
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('pagehide', () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', check);
-    }, { once: true });
+function watchChanges(store, onChange) {
+  let timer;
+  function check() {
+    const update = store.refresh();
+    onChange(update);
+    window.clearTimeout(timer);
+    if (store.available && store.definitions.size) {
+      timer = window.setTimeout(check, Math.max(1, store.expiresAt - Date.now()));
+    }
   }
-  // ブラウザの戻る・進むキャッシュにも過去の回答や操作を復活させない。
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) window.location.reload();
+  window.addEventListener('storage', event => {
+    if (event.key === store.key || event.key === null) check();
   });
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('pageshow', check);
+  check();
   return check;
 }
 
 const storageNotice = '一時保存を利用できません。引き継ぎなしで回答できます。';
-const expiryNotice = '30分が経過したため、前回の回答の引き継ぎを解除しました。';
 
 export function setupCarryoverForm({ store, form, surveyId, answers }) {
   const selected = new Set(store.values.keys());
@@ -45,39 +44,35 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
   form.before(summary);
 
   function updateSummary() {
-    summary.hidden = !store.values.size;
-    summary.querySelector('span').textContent = `引き継ぎ中 ${store.values.size}件`;
+    const count = Array.from(selected).filter(id => store.values.has(id)).length;
+    summary.hidden = !count;
+    summary.querySelector('span').textContent = `本日使用中 ${count}件`;
   }
 
-  function release(id) {
-    const control = controls.get(id);
+  // 保持の解除・更新では、今回の回答と編集中の入力欄には触れない。
+  function deselect(id) {
     selected.delete(id);
-    control.checkbox.checked = false;
-    if (!store.values.has(id)) return;
-    store.remove(id);
-    delete answers[id];
-    control.inputs.forEach(input => {
-      if (input.type === 'radio') input.checked = false;
-      else input.value = '';
-    });
-    control.updateLabel();
-    updateSummary();
+    const checkbox = controls.get(id);
+    if (checkbox) checkbox.checked = false;
   }
 
   function clearSelection() {
-    for (const id of selected) release(id);
-  }
-
-  function expire() {
-    for (const id of store.values.keys()) release(id);
-    status.textContent = expiryNotice;
+    for (const id of selected) deselect(id);
+    updateSummary();
   }
 
   function disableStorage() {
-    clearSelection();
     store.disable();
-    for (const control of controls.values()) control.container.remove();
+    clearSelection();
+    for (const checkbox of controls.values()) checkbox.closest('.carryover-control').remove();
     status.textContent = storageNotice;
+  }
+
+  function clearAll() {
+    store.clear();
+    clearSelection();
+    if (!store.available) disableStorage();
+    else status.textContent = '保存をすべて解除しました。今回の入力は残ります。';
   }
 
   for (const id of store.definitions.keys()) {
@@ -89,26 +84,28 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
     container.innerHTML = `
       <label>
         <input type="checkbox" data-carryover autocomplete="off">
-        <span></span>
+        <span>次回も使用する</span>
       </label>
     `;
     const checkbox = container.querySelector('input');
-    const label = container.querySelector('span');
     const questionText = fieldset.querySelector('.accordion-header p').textContent;
     checkbox.checked = selected.has(id);
-    function updateLabel() {
-      const restored = store.values.has(id);
-      label.classList.toggle('carryover-restored', restored);
-      label.textContent = restored ? '前回の回答を引き継いでいます' : '次回の回答に引き継ぐ';
-      checkbox.setAttribute('aria-label', restored
-        ? `${questionText}、${label.textContent}。チェックを外すと引き継ぎを解除`
-        : `${questionText}を次回の回答に引き継ぐ`);
-    }
-    updateLabel();
+    checkbox.setAttribute('aria-label', `${questionText}を次回も使用する`);
     checkbox.addEventListener('change', event => {
       event.stopPropagation();
-      if (checkbox.checked) selected.add(id);
-      else release(id);
+      const checked = checkbox.checked;
+      checkExpiry();
+      if (!store.available) return;
+      status.textContent = '';
+      if (checked) {
+        selected.add(id);
+        checkbox.checked = true;
+      } else {
+        deselect(id);
+        store.remove(id);
+        if (!store.available) disableStorage();
+      }
+      updateSummary();
     });
     if (inputs[0].type !== 'radio') {
       const help = document.createElement('p');
@@ -118,7 +115,7 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
       container.appendChild(help);
     }
     fieldset.querySelector('.control-area').appendChild(container);
-    controls.set(id, { inputs, checkbox, updateLabel, container });
+    controls.set(id, checkbox);
     if (store.values.has(id)) {
       const value = store.values.get(id);
       answers[id] = value;
@@ -129,15 +126,23 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
     }
   }
 
-  if (!store.available && store.definitions.size) status.textContent = storageNotice;
-  updateSummary();
-  summary.querySelector('button').addEventListener('click', () => {
-    clearSelection();
-    status.textContent = '引き継ぎをすべて解除しました。';
+  summary.querySelector('button').addEventListener('click', clearAll);
+  const checkExpiry = watchChanges(store, ({ changed, expired }) => {
+    if (!store.available) {
+      disableStorage();
+      return;
+    }
+    if (expired) {
+      clearSelection();
+      status.textContent = '日付が変わったため、前日の保存を解除しました。';
+    } else if (changed.length) {
+      for (const id of changed) deselect(id);
+      status.textContent = '別のタブで保存内容が変わりました。今回の入力は残ります。';
+    }
+    updateSummary();
   });
-  const checkExpiry = watchExpiry(store, expire);
   setupCarryoverTrial({
-    surveyId, page: 'answer', expire, disableStorage,
+    surveyId, page: 'answer', expire: clearAll, disableStorage,
     failNext() { failNextSubmission = true; },
   });
 
@@ -152,52 +157,7 @@ export function setupCarryoverForm({ store, form, surveyId, answers }) {
   };
 }
 
-export function setupCarryoverCompletion({ store, container, button, surveyId }) {
-  const status = statusLine(container.parentNode, container);
-  const regularLabel = button.textContent;
-  const explanation = document.createElement('p');
-  const fresh = document.createElement('button');
-  fresh.id = 'fresh-answer-button';
-  fresh.type = 'button';
-  fresh.innerHTML = '<span>引き継がずに回答する</span><span>（担当者交代）</span>';
-  fresh.setAttribute('aria-label', fresh.textContent);
-  button.before(explanation);
-  button.after(fresh);
-
-  function updateActions() {
-    const count = store.values.size;
-    container.classList.toggle('has-carryover', count > 0);
-    explanation.hidden = !count;
-    fresh.hidden = !count;
-    explanation.textContent = `このタブで${count}項目を30分間保持します`;
-    button.textContent = count ? '引き継いで回答する' : regularLabel;
-  }
-
-  function expire() {
-    store.clear();
-    status.textContent = expiryNotice;
-    updateActions();
-  }
-
-  const checkExpiry = watchExpiry(store, expire);
-  button.addEventListener('click', event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    checkExpiry();
-    store.continueAnswer();
-    window.location.replace(button.href);
-  });
-  fresh.addEventListener('click', () => {
-    store.clear();
-    window.location.replace(button.href);
-  });
-  setupCarryoverTrial({
-    surveyId, page: 'complete', expire,
-    disableStorage() {
-      store.disable();
-      status.textContent = storageNotice;
-      updateActions();
-    },
-  });
-  updateActions();
+export function setupCarryoverCompletion({ store, surveyId }) {
+  watchChanges(store, () => {});
+  setupCarryoverTrial({ surveyId, page: 'complete', expire: store.clear });
 }

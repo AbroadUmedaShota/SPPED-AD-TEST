@@ -23,9 +23,9 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
     <details class="trial-settings">
       <summary>試用メニュー</summary>
       <div class="trial-controls">
-        <p class="trial-guide">社員コードに「00123456」を入力し、担当ブースを選びます。両方の「次回の回答に引き継ぐ」にチェックを付けて送信してください。</p>
+        <p class="trial-guide">社員コードに「00123456」を入力し、担当ブースを選びます。両方の「次回も使用する」にチェックを付けて送信してください。同じブラウザでこのアンケートを開くと、別のタブでも当日中（日本時間）は入力内容を使えます。</p>
         <div class="trial-simulations"></div>
-        <p class="trial-label">入力をリセットして開始</p>
+        <p class="trial-label">アンケートを開く</p>
         <div class="trial-starts"></div>
       </div>
     </details>
@@ -63,14 +63,14 @@ export function setupCarryoverTrial({ surveyId, page, expire, failNext, disableS
       runSimulation('一時保存を使えない状態にする', disableStorage, '一時保存を停止しました。このまま回答を送信できます。');
     }
   }
-  if (continuous && page === 'complete') {
-    runSimulation('30分経過させる', expire, '保持期限が過ぎた状態です。次の回答は空欄から始まります。');
+  if (continuous) {
+    runSimulation('翌日に進める', expire, '日付が変わった状態です。次の回答は空欄から始まります。');
   }
   if (!continuous) {
     bar.querySelector('.trial-guide').textContent = '連続回答が使えない場合の表示です。社員コード「00123456」で送信を試せます。';
   }
 
-  addAction(starters, 'QRから新規開始', () => startSurvey(surveyId));
+  addAction(starters, 'QRから再開', () => startSurvey(surveyId));
   if (surveyId !== demoSurveyId) addAction(starters, '通常の連続回答', () => startSurvey(demoSurveyId));
   if (surveyId !== 'carryover_other') addAction(starters, '別のアンケート', () => startSurvey('carryover_other'));
   if (surveyId !== 'carryover_off') addAction(starters, '連続回答OFF', () => startSurvey('carryover_off'));
