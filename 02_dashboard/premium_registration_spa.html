@@ -169,9 +169,11 @@
                                         氏名（姓） <span
                                             class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                     </label>
-                                    <input type="text" id="lastName" name="lastName"
-                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                        placeholder="例：山田">
+                                    <div class="field-input-wrap relative">
+                                        <input type="text" id="lastName" name="lastName"
+                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                            placeholder="例：山田">
+                                    </div>
                                     <p class="error-message" id="error-lastName">氏名（姓）を入力してください。</p>
                                 </div>
 
@@ -181,9 +183,11 @@
                                         氏名（名） <span
                                             class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                     </label>
-                                    <input type="text" id="firstName" name="firstName"
-                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                        placeholder="例：太郎">
+                                    <div class="field-input-wrap relative">
+                                        <input type="text" id="firstName" name="firstName"
+                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                            placeholder="例：太郎">
+                                    </div>
                                     <p class="error-message" id="error-firstName">氏名（名）を入力してください。</p>
                                 </div>
                             </div>
@@ -195,18 +199,22 @@
                                         会社名 <span
                                             class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                     </label>
-                                    <input type="text" id="company" name="company"
-                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                        placeholder="例：株式会社SpeedAd">
+                                    <div class="field-input-wrap relative">
+                                        <input type="text" id="company" name="company"
+                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                            placeholder="例：株式会社SpeedAd">
+                                    </div>
                                     <p class="error-message" id="error-company">会社名を入力してください。</p>
                                 </div>
                                 <div>
                                     <label for="department" class="block text-sm font-bold text-gray-700 mb-2">
                                         部署名
                                     </label>
-                                    <input type="text" id="department" name="department"
-                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                        placeholder="例：営業部">
+                                    <div class="field-input-wrap relative">
+                                        <input type="text" id="department" name="department"
+                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                            placeholder="例：営業部">
+                                    </div>
                                 </div>
                             </div>
 
@@ -215,9 +223,11 @@
                                 <label for="title" class="block text-sm font-bold text-gray-700 mb-2">
                                     役職名
                                 </label>
-                                <input type="text" id="title" name="title"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                    placeholder="例：部長">
+                                <div class="field-input-wrap relative">
+                                    <input type="text" id="title" name="title"
+                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                        placeholder="例：部長">
+                                </div>
                             </div>
 
                             <!-- 電話番号 -->
@@ -226,9 +236,11 @@
                                     電話番号 <span
                                         class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                 </label>
-                                <input type="tel" id="phone" name="phone"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                    placeholder="例：0312345678（ハイフンなし）">
+                                <div class="field-input-wrap relative">
+                                    <input type="tel" id="phone" name="phone"
+                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                        placeholder="例：0312345678（ハイフンなし）">
+                                </div>
                                 <p class="error-message" id="error-phone">電話番号を正しく入力してください。</p>
                             </div>
 
@@ -239,9 +251,11 @@
                                         class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                 </label>
                                 <div class="flex items-center gap-2">
-                                    <input type="text" id="zip" name="zip" maxlength="7"
-                                        class="w-full md:w-40 px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                        placeholder="1234567">
+                                    <div class="field-input-wrap relative w-full md:w-40">
+                                        <input type="text" id="zip" name="zip" maxlength="7"
+                                            class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                            placeholder="1234567">
+                                    </div>
                                     <button type="button" id="btn-zip-search"
                                         class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-4 rounded-lg transition duration-200 text-sm whitespace-nowrap">
                                         住所検索
@@ -256,9 +270,11 @@
                                 <label for="address" class="block text-sm font-bold text-gray-700 mb-2">
                                     住所 <span class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded ml-2">必須</span>
                                 </label>
-                                <input type="text" id="address" name="address"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                    placeholder="例：東京都港区六本木1-2-3">
+                                <div class="field-input-wrap relative">
+                                    <input type="text" id="address" name="address"
+                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                        placeholder="例：東京都港区六本木1-2-3">
+                                </div>
                                 <p class="error-message" id="error-address">住所を入力してください。</p>
                             </div>
 
@@ -267,9 +283,11 @@
                                 <label for="building" class="block text-sm font-bold text-gray-700 mb-2">
                                     建物名
                                 </label>
-                                <input type="text" id="building" name="building"
-                                    class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
-                                    placeholder="例：六本木ヒルズ XX階">
+                                <div class="field-input-wrap relative">
+                                    <input type="text" id="building" name="building"
+                                        class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-blue-900 focus:ring-2 focus:ring-blue-100 outline-none transition"
+                                        placeholder="例：六本木ヒルズ XX階">
+                                </div>
                             </div>
 
                             <!-- Actions -->

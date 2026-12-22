@@ -300,17 +300,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // 入力欄だけを包む要素（.field-input-wrap）。チェックアイコンの位置の基準にする。
+    // エラー文はこの要素の外（直後）に置き、包む要素の高さを入力欄と同じに保つ。
+    const getFieldWrap = (inputElement) => inputElement.closest('.field-input-wrap');
+
     const displayError = (inputElement, message) => {
         clearError(inputElement);
         const errorElement = document.createElement('p');
         errorElement.className = 'error-message text-red-500 text-sm mt-1';
         errorElement.textContent = message;
-        inputElement.parentNode.insertBefore(errorElement, inputElement.nextSibling);
+        const anchor = getFieldWrap(inputElement) || inputElement;
+        anchor.parentNode.insertBefore(errorElement, anchor.nextSibling);
         inputElement.classList.add('border-red-500');
     };
 
     const clearError = (inputElement) => {
-        const errorElement = inputElement.parentNode.querySelector('.error-message');
+        const anchor = getFieldWrap(inputElement) || inputElement;
+        const errorElement = anchor.parentNode.querySelector('.error-message');
         if (errorElement) {
             errorElement.remove();
         }
@@ -337,31 +343,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Visual Feedback (Green Check)
-        const parent = inputElement.parentElement; // relative container
-        let iconCheck = parent.querySelector('.valid-icon');
+        // チェックアイコンは、入力欄だけを包む要素（.field-input-wrap）を基準に重ねる。
+        // ラベルやボタンを含む親要素を基準にすると、その分だけ位置がずれる。
+        const fieldWrap = getFieldWrap(inputElement);
+        let iconCheck = fieldWrap ? fieldWrap.querySelector('.valid-icon') : null;
 
         if (!isValid) {
             displayError(inputElement, errorMessage);
             if (iconCheck) iconCheck.style.display = 'none';
+            inputElement.classList.remove('is-valid-field');
         } else {
             clearError(inputElement);
             // Show Green Check if valid and not empty
             if (value.trim() !== '') {
-                if (!iconCheck) {
+                if (!iconCheck && fieldWrap) {
                     iconCheck = document.createElement('span');
                     iconCheck.className = 'valid-icon material-icons text-green-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none';
+                    iconCheck.setAttribute('aria-hidden', 'true');
                     iconCheck.textContent = 'check_circle';
-                    // Ensure parent is relative for absolute positioning
-                    if (getComputedStyle(parent).position === 'static') {
-                        parent.style.position = 'relative';
-                    }
-                    parent.appendChild(iconCheck);
+                    fieldWrap.appendChild(iconCheck);
                 }
-                iconCheck.style.display = 'block';
-                inputElement.classList.add('border-green-500', 'bg-green-50');
+                if (iconCheck) iconCheck.style.display = 'block';
+                inputElement.classList.add('is-valid-field', 'border-green-500', 'bg-green-50');
             } else {
                 if (iconCheck) iconCheck.style.display = 'none';
-                inputElement.classList.remove('border-green-500', 'bg-green-50');
+                inputElement.classList.remove('is-valid-field', 'border-green-500', 'bg-green-50');
             }
         }
         return isValid;
