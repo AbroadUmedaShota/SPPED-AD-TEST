@@ -19,6 +19,18 @@
     max-width: 56rem;
 }
 
+/* 入力済み（検証 OK）の欄に出すチェックアイコンの土台。
+   .field-input-wrap は入力欄だけを包み、アイコン（.valid-icon）の位置の基準になる。
+   入力欄をブロックにして、包む要素の高さを入力欄と一致させる。 */
+#billing-form .field-input-wrap > input {
+    display: block;
+}
+
+/* アイコン（幅 24px・右端から 12px）の下に入力した文字が潜らないよう、右の余白を広げる。 */
+#billing-form .is-valid-field {
+    padding-right: 2.75rem;
+}
+
 #step-complete {
     position: relative;
     overflow: visible;
