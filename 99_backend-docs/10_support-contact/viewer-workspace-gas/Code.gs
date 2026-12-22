@@ -52,7 +52,9 @@ function doGet(e) {
 }
 
 function getViewerContext(authProof) {
-  return requireViewer_(authProof);
+  var context = requireViewer_(authProof);
+  context.readOnly = !contactViewerWritesEnabled_();
+  return context;
 }
 
 function listContactSubmissions(options, authProof) {
@@ -126,6 +128,7 @@ function listContactSubmissions(options, authProof) {
   return {
     ok: true,
     viewerEmail: context.email,
+    readOnly: !contactViewerWritesEnabled_(),
     statuses: VIEWER_STATUSES,
     counts: counts,
     selectedMatches: selectedMatches,
@@ -223,6 +226,40 @@ function updateContactSubmissionStatus(submissionId, status, note, authProof) {
     throw new Error('対応ステータスが不正です。');
   }
 
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!contactViewerWritesEnabled_()) {
+      throw new Error('閲覧専用のため保存できません。 [CONTACT_READ_ONLY]');
+    }
+    saveContactHandling_(submissionId, normalizedStatus, note, context.email);
+  } finally {
+    lock.releaseLock();
+  }
+  return getContactSubmission(submissionId, authProof);
+}
+
+function contactViewerWritesEnabled_() {
+  var mode = String(getProperty_('CONTACT_VIEWER_WRITE_MODE', '')).trim();
+  return mode === '' || mode === 'enabled';
+}
+
+// Run from the script editor after setting read_only. This only covers this project
+// and deployments that already use the same lock.
+function verifyContactViewerWriteDrain_() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (getProperty_('CONTACT_VIEWER_WRITE_MODE', '') !== 'read_only') {
+      throw new Error('CONTACT_VIEWER_WRITE_MODE を read_only に設定してください。');
+    }
+    console.info('CONTACT_VIEWER_WRITE_DRAIN_LOCK_ACQUIRED');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveContactHandling_(submissionId, normalizedStatus, note, actorEmail) {
   var sheet = getSheet_();
   var headers = ensureHeaders_(sheet);
   var match = findSubmission_(submissionId, sheet, headers);
@@ -232,18 +269,20 @@ function updateContactSubmissionStatus(submissionId, status, note, authProof) {
 
   var fields = {
     handled_status: normalizedStatus,
-    handled_by: context.email,
+    handled_by: actorEmail,
     handled_at: new Date().toISOString(),
     internal_note: asSheetText_(String(note || '').trim())
   };
-  Object.keys(fields).forEach(function (key) {
-    var colIndex = headers.indexOf(key);
-    if (colIndex !== -1) {
-      sheet.getRange(match.rowNumber, colIndex + 1).setValue(fields[key]);
-    }
-  });
-
-  return getContactSubmission(submissionId, authProof);
+  try {
+    Object.keys(fields).forEach(function (key) {
+      var colIndex = headers.indexOf(key);
+      if (colIndex !== -1) {
+        sheet.getRange(match.rowNumber, colIndex + 1).setValue(fields[key]);
+      }
+    });
+  } finally {
+    SpreadsheetApp.flush();
+  }
 }
 
 function getViewerContext_(authProof) {

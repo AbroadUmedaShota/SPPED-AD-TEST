@@ -18,6 +18,7 @@
 | `OAUTH_CLIENT_SECRET` | 同クライアントのsecret、サーバーのコード交換にのみ使用 |
 | `OAUTH_REDIRECT_URI` | 上記の固定グローバル `/exec` URL。Google側の登録値と完全一致 |
 | `OAUTH_HMAC_SECRET` | 任意の専用秘密鍵。省略時はclient secretでHMAC-SHA256。設定時は十分な乱数の秘密値を使う |
+| `CONTACT_VIEWER_WRITE_MODE` | 未設定・空欄・`enabled` は従来どおり保存可能。`read_only` は閲覧のみ。不明値は保存を拒否。[OPS切替手順](../OPS_CUTOVER.md) |
 
 5. Web Appは `USER_DEPLOYING` / `ANYONE`（Googleログイン必須）。`ANYONE_ANONYMOUS` は使用しない。既存スコープに `script.external_request` を追加する。外部通信は固定のGoogle認可URLとトークンエンドポイントだけ。OAuth要求スコープは `openid email` のみで、Sheet/Driveの委任を求めない。
 6. 社員も専用ログイン利用者も同じ通常 `/exec` URLをブックマークする。初期 `?id=` はOAuth往復後も維持する。GoogleのID/access/refresh tokenはURL・ブラウザ保存・クライアントcontextへ渡さない。専用ログインでは後述のタブ固有proofだけをsessionStorageへ保存し、TLS保護されたRPCの引数で提示する。proofをURLへ含めない。OAuth標準の一回限りの認可コードとstateはGoogleからcallbackのクエリへ戻るため、callback GETにはデータを出さず、同じタブのproofを提示する完了RPCに成功した場合だけ通常URLへのリンクを表示する。コードは再利用しない。

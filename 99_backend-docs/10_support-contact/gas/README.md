@@ -31,6 +31,7 @@
 | `CONTACT_MAX_ATTACHMENT_MB` | 任意 | 既定は `10` |
 | `CONTACT_VIEWER_BASE_URL` | 任意 | 確認者専用GAS Web App URL。設定時は社内通知の主リンクになります。 |
 | `CONTACT_VIEWER_ACCESS_TOKEN` | 確認アプリ利用時必須 | 確認アプリURLに付与する共有トークン。確認者GAS側と同じ値を設定し、repoには実値を記録しません。 |
+| `CONTACT_NOTIFY_LINK_TARGET` | 任意 | 未設定・`viewer` は従来のリンク。承認後に `ops` を設定すると社内通知のリンクだけを変更します。[OPS切替手順](../OPS_CUTOVER.md) |
 | `CONTACT_TEST_MODE_TOKEN` | テストモード利用時必須 | `testMode:true` 投稿を許可する共有トークン。repoには実値を記録しません。 |
 | `CONTACT_TURNSTILE_SECRET` | Turnstile 利用時必須 | Cloudflare Turnstile の secret。保存前の Siteverify で使用します。repo には実値を記録しません。 |
 

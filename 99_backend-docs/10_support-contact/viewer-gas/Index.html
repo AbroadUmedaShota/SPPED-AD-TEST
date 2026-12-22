@@ -359,6 +359,7 @@
 
   <main class="app" id="appView" hidden>
     <section class="list-pane" aria-label="問い合わせ一覧">
+      <p id="legacyReadOnlyNotice" role="status" hidden>閲覧専用です。対応状態と内部メモは保存できません。</p>
       <div class="status-summary" id="statusSummary"></div>
       <div class="toolbar">
         <input id="searchInput" type="search" placeholder="検索">
@@ -691,6 +692,7 @@
       const submissionId = getSubmissionIdFromAppsScriptLocation(location) || window.CONTACT_VIEWER_INITIAL_ID || '';
       if (submissionId) {
         state.selectedId = submissionId;
+        state.openingLinkedCase = true;
       }
     }
 
@@ -733,6 +735,8 @@
       submissions: [],
       counts: { total: 0, active: 0, 未対応: 0, 対応中: 0, 保留: 0, 対応済み: 0 },
       loading: false,
+      readOnly: false,
+      openingLinkedCase: false,
       detail: null,
       detailSnapshot: { handled_status: '', internal_note: '' },
       dirty: false,
@@ -894,6 +898,27 @@
       detailView.innerHTML = `<div class="section"><p class="muted">${escapeHtml(message)}</p></div>`;
     }
 
+    function syncLegacyViewerReadOnly(readOnly) {
+      const enteringReadOnly = readOnly === true && !state.readOnly;
+      state.readOnly = readOnly === true;
+      document.getElementById('legacyReadOnlyNotice').hidden = !state.readOnly;
+      const status = document.getElementById('statusSelect');
+      const memo = document.getElementById('internalNote');
+      const save = document.getElementById('saveStatusButton');
+      if (enteringReadOnly && state.detail && status && memo) {
+        status.value = state.detailSnapshot.handled_status;
+        state.dirty = memo.value !== state.detailSnapshot.internal_note;
+        const message = document.getElementById('statusSaveMessage');
+        if (message) message.textContent = state.dirty
+          ? '入力中の内部メモは保存されていません。'
+          : '閲覧専用です。保存済みの対応状態を表示しています。';
+      }
+      if (status) status.disabled = state.readOnly;
+      if (memo) memo.readOnly = state.readOnly;
+      if (save) save.disabled = state.readOnly;
+      detailView.querySelectorAll('.quick-status').forEach((button) => { button.disabled = state.readOnly; });
+    }
+
     function renderDetail(submission) {
       resetAttachmentModalState();
       state.detail = submission;
@@ -960,6 +985,7 @@
       const internalNote = document.getElementById('internalNote');
       statusSelect.addEventListener('change', markDirty);
       internalNote.addEventListener('input', markDirty);
+      syncLegacyViewerReadOnly(state.readOnly);
       document.querySelectorAll('.preview-button').forEach((button) => {
         button.addEventListener('click', () => openAttachmentViewer(Number(button.dataset.attachmentIndex || 0)));
       });
@@ -1019,12 +1045,15 @@
           status: statusFilter.value,
           limit: 100,
         });
+        syncLegacyViewerReadOnly(result.readOnly);
         state.submissions = result.submissions || [];
         state.counts = result.counts || state.counts;
         renderStatusSummary();
         renderStatusFilterLabel();
         renderList();
-        if (state.selectedId && state.submissions.some((item) => item.submission_id === state.selectedId)) {
+        const openLinkedCase = state.openingLinkedCase;
+        state.openingLinkedCase = false;
+        if (state.selectedId && (openLinkedCase || state.submissions.some((item) => item.submission_id === state.selectedId))) {
           await selectSubmission(state.selectedId);
       } else if (state.submissions.length) {
           await selectSubmission(state.submissions[0].submission_id);
@@ -1060,6 +1089,7 @@
     }
 
     async function saveStatus(nextStatus) {
+      if (state.readOnly) return;
       const statusSelect = document.getElementById('statusSelect');
       if (nextStatus) {
         statusSelect.value = nextStatus;
@@ -1084,10 +1114,12 @@
           successMessage.classList.add('success');
         }
       } catch (error) {
-        message.textContent = String(error.message || error);
+        const text = String(error.message || error);
+        if (text.includes('[CONTACT_READ_ONLY]')) syncLegacyViewerReadOnly(true);
+        else message.textContent = text;
         message.classList.add('error');
       } finally {
-        button.disabled = false;
+        button.disabled = state.readOnly;
       }
     }
 
@@ -1238,6 +1270,7 @@
       viewerEmail.textContent = viewerContext.email || '';
       deniedView.hidden = true;
       appView.hidden = false;
+      syncLegacyViewerReadOnly(viewerContext.readOnly);
       cleanAccessTokenFromUrl(appsScriptLocation);
       refreshButton.addEventListener('click', loadList);
       searchInput.addEventListener('input', () => {
