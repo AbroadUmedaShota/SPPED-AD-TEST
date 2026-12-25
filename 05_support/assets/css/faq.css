@@ -579,6 +579,49 @@ input.faq-search__input[type="search"]:focus {
     word-break: break-word;
 }
 
+.faq-answer-body > * + * {
+    margin-top: 1em;
+}
+
+.faq-answer-body h4 {
+    font-weight: 700;
+    font-size: 1rem;
+    margin-top: 1.75em;
+    margin-bottom: 0.5em;
+    padding-left: 0.625rem;
+    border-left: 3px solid var(--color-primary, #6750a4);
+    color: var(--color-on-surface, #1d1b20);
+}
+
+/* 引用とリンクの色はヘルプ記事（support-handoff.css）と同じにする */
+.faq-answer-body blockquote {
+    border-left-color: var(--ho-accent, #79747e);
+    background-color: var(--ho-surface, #e7e2ec);
+    color: var(--ho-body, #49454f);
+}
+
+.faq-answer-body a {
+    color: var(--ho-accent, #6750a4);
+}
+
+.faq-answer-body ol,
+.faq-answer-body ul {
+    padding-left: 1.5em;
+}
+
+.faq-answer-body ol {
+    list-style: decimal;
+    padding-left: 2.25em; /* 3 桁の番号が欠けない幅 */
+}
+
+.faq-answer-body ul {
+    list-style: disc;
+}
+
+.faq-answer-body li + li {
+    margin-top: 0.5em;
+}
+
 /* 「注目の質問」Pick バッジ: 右肩 absolute */
 .faq-item.is-featured .faq-question::after {
     content: 'Pick';

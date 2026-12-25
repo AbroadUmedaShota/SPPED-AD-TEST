@@ -1,6 +1,7 @@
 import { resolveSupportDataPath, resolveSupportBasePath } from './utils.js';
 import { resolveLocalizedValue } from './services/i18n/messages.js';
 import { escapeHtml, escapeRegex } from './shared/escape.js';
+import { stripArticleImages } from './shared/article-body.js?v=20261223-article-image';
 
 // 本番(ルート)では ''、サブパス配信(GitHub Pages 等)では '/.../05_support' を前置する
 const BASE = resolveSupportBasePath();
@@ -16,6 +17,7 @@ const CATEGORY_META = {
     'getting-started':  { icon: 'rocket_launch',   accent: HC_ACCENT },
     'account':          { icon: 'manage_accounts', accent: HC_ACCENT },
     'how-to-use':       { icon: 'tune',            accent: HC_ACCENT },
+    'features':         { icon: 'widgets',         accent: HC_ACCENT },
     'plans-billing':    { icon: 'receipt_long',    accent: HC_ACCENT },
     'troubleshooting':  { icon: 'troubleshoot',    accent: HC_ACCENT },
     'tutorial':         { icon: 'play_circle',     accent: HC_ACCENT },
@@ -26,6 +28,7 @@ const CATEGORY_META = {
 const CATEGORY_ORDER = [
     'getting-started',
     'how-to-use',
+    'features',
     'account',
     'plans-billing',
     'troubleshooting',
@@ -141,7 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 cat.questions.map(q => ({ ...q, categoryName: cat.name, categoryId: cat.id }))
             );
             const matches = allQuestions.filter(q => {
-                const haystack = `${loc(q.question)} ${loc(q.answer)}`.toLowerCase();
+                const haystack = `${loc(q.question)} ${stripArticleImages(loc(q.answer))}`.toLowerCase();
                 return tokens.every(t => haystack.includes(t));
             }).slice(0, 6);
 
