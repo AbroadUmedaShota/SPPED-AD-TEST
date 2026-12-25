@@ -803,7 +803,28 @@ input.hc-sticky-search__input[type="search"]:focus {
     padding-left: 0.25em;
 }
 
-.help-article-body blockquote {
+/* 本文中の画像（ヘルプ記事・FAQ 共通） */
+.article-figure {
+    margin: 0.75em 0 1.25em;
+}
+
+.help-article-body img,
+.faq-answer-body img {
+    display: block;
+    max-width: 100%;
+    max-height: 40rem;
+    width: auto;
+    height: auto;
+    border: 1px solid var(--color-outline-variant, #d0d5dd);
+    border-radius: 0.5rem;
+}
+
+.article-figure img + img {
+    margin-top: 0.75em;
+}
+
+.help-article-body blockquote,
+.faq-answer-body blockquote {
     border-left: 4px solid var(--color-outline, #79747e);
     background-color: var(--color-surface-variant, #e7e2ec);
     padding: 0.875rem 1rem;
@@ -813,7 +834,8 @@ input.hc-sticky-search__input[type="search"]:focus {
     font-size: 0.9375rem;
 }
 
-.help-article-body code {
+.help-article-body code,
+.faq-answer-body code {
     background-color: var(--color-surface-variant, #e7e2ec);
     color: var(--color-on-surface, #1d1b20);
     padding: 0.1em 0.35em;

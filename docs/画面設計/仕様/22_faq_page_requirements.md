@@ -1,7 +1,7 @@
 ---
 owner: product
 status: draft
-last_reviewed: 2026-04-23
+last_reviewed: 2026-12-25
 ---
 
 # FAQページ 要件定義書
@@ -9,7 +9,7 @@ last_reviewed: 2026-04-23
 ## 1. 概要
 
 **TL;DR**
-- これは SPEED AD ダッシュボード内の **FAQ ページ**（`02_dashboard/faq.html`）単体の要件定義書。
+- これは SPEED AD ダッシュボード内の **FAQ ページ**（`02_dashboard/faq.html`）単体の要件定義書。公開サポートサイトの FAQ（`05_support/faq/`）との違いは §3 の v1.1・v1.2 に書く。
 - 仕様の範囲は「画面構成／検索／カテゴリカード／アコーディオン／フィードバック／データ構造」までで、**フロントエンド完結のクライアントアプリ**としての挙動を定義する。
 - バックエンドは `data/faq.json` の静的ファイル fetch のみ。サーバ連携・DB・認証は扱わない。
 
@@ -21,6 +21,8 @@ last_reviewed: 2026-04-23
 
 ## 3. 改訂履歴
 
+- v1.2 (2026-12-24): 公開サポートサイトの FAQ（`05_support/assets/data/faq.json`）を 18 件に入れ替えた（`general` 2／`account` 6／`plans` 2／`billing` 4／`features` 4）。§7.4 の件数は `data/faq.json`（`02_dashboard/` 用）のもので、変更なし。
+- v1.1 (2026-12-23): 公開サポートサイト（`05_support/faq/`）の回答を、ヘルプ記事と同じ記法（見出し・手順・画像など）で表示するようにした。記法と安全性の根拠は `15_help_center_requirements.md` §4.2.7。公開サポートサイトには検索欄が無いため、回答の中の検索語の強調は行わない。`02_dashboard/faq.html` の処理は変更なし。
 - v1.0 (2026-04-23): 初版。画面側の現行実装（HTML / JS / CSS / `data/faq.json`）を根拠に単独要件として起票。
 
 ## 4. 根拠資料（現行実装）
@@ -368,7 +370,7 @@ CSS トランジション（フェードイン／アウト）を使いたいが�
 |---|---|---|---|
 | `id` | string | 必須 | 質問識別子。`faq-question-<id>`（ボタン）／`faq-answer-<id>`（本文）／フィードバック状態キー／`data-id` 属性に使用 |
 | `question` | string | 必須 | 質問文。検索ヒット時は `highlightText` で `<mark>` を挿入 |
-| `answer` | string | 必須 | 回答文。`highlightText` 適用後、`\n` を `<br>` に変換して `<p>` に描画 |
+| `answer` | string | 必須 | 回答文。`highlightText` 適用後、`\n` を `<br>` に変換して `<p>` に描画。公開サポートサイトでは `15_help_center_requirements.md` §4.2.7 の記法で描画する |
 | `isFeatured` | boolean | 任意 | `true` でプレビュー優先選定・`.faq-item.is-featured` クラス付与・`Pick` バッジ表示 |
 
 ### 7.3 CATEGORY_META

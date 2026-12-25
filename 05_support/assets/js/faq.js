@@ -1,5 +1,6 @@
 import { resolveSupportBasePath, resolveSupportDataPath, debounce } from './utils.js';
 import { escapeHtml, highlightText } from './shared/escape.js';
+import { renderArticleBody, stripArticleImages } from './shared/article-body.js?v=20261223-article-image';
 
 // カテゴリID → アクセントカラー / アイコン
 const CATEGORY_META = {
@@ -20,9 +21,10 @@ function getIcon(categoryId, fallback) {
 
 function linkSupportReferences(answerHtml) {
     const plansPath = `${resolveSupportBasePath()}/plans/`;
+    // 本文に書かれたリンクの中と、タグの中（画像の説明など）は対象にしない
     return answerHtml.replace(
-        /料金プラン比較表/g,
-        `<a href="${plansPath}">料金プラン比較表</a>`
+        /<a\b[^>]*>.*?<\/a>|<[^>]*>|料金プラン比較表/g,
+        (match) => (match.startsWith('<') ? match : `<a href="${plansPath}">${match}</a>`)
     );
 }
 
@@ -249,7 +251,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const questionId = `faq-question-${safeId}`;
             const searchTerm = this.state.searchTerm.trim();
             const questionHtml = highlightText(question.question || '', searchTerm);
-            const answerHtml = linkSupportReferences(highlightText(question.answer || '', searchTerm)).replace(/\n/g, '<br>');
+            const bodyHtml = renderArticleBody(question.answer, {
+                base: resolveSupportBasePath(),
+                headingTag: 'h4',
+                lineBreak: '<br>',
+            });
+            const answerHtml = linkSupportReferences(bodyHtml);
             const hiddenAttr = isOpen ? '' : 'hidden';
             return `
                 <div class="faq-item ${isOpen ? 'is-open' : ''} ${isFeatured ? 'is-featured' : ''}" data-id="${safeId}">
@@ -261,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="material-icons faq-icon" aria-hidden="true">expand_more</span>
                     </button>
                     <div class="faq-answer" id="${answerId}" role="region" aria-labelledby="${questionId}" ${hiddenAttr}>
-                        <p>${answerHtml}</p>
+                        <div class="faq-answer-body">${answerHtml}</div>
                         ${this.getFeedbackHtml(question.id)}
                     </div>
                 </div>
@@ -306,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const filteredCategories = allData.categories.map(category => {
                 const filteredQuestions = (category.questions || []).filter(question => {
-                    const content = `${question.question} ${question.answer}`.toLowerCase();
+                    const content = `${question.question} ${stripArticleImages(question.answer)}`.toLowerCase();
                     return searchKeywords.every(keyword => content.includes(keyword));
                 });
                 return { ...category, questions: filteredQuestions };
@@ -568,7 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.clearSearch();
             });
 
-            window.addEventListener('resize', debounce(() => {
+            const refreshOpenAnswerHeight = () => {
                 const openItem = document.querySelector('.faq-item.is-open');
                 if (!openItem) return;
                 const answer = openItem.querySelector('.faq-answer');
@@ -576,7 +583,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 answer.style.removeProperty('--faq-answer-height');
                 const height = answer.scrollHeight;
                 answer.style.setProperty('--faq-answer-height', `${height + 16}px`);
-            }, 150));
+            };
+            window.addEventListener('resize', debounce(refreshOpenAnswerHeight, 150));
+            // 画像は開いた後に読み込まれるので、読み込みが終わるたびに高さを測り直す（load / error は伝播しないため capture で受ける）
+            faqContainer.addEventListener('load', refreshOpenAnswerHeight, true);
+            faqContainer.addEventListener('error', refreshOpenAnswerHeight, true);
         },
 
         async init() {

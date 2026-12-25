@@ -1,5 +1,6 @@
 import { resolveSupportDataPath, resolveSupportBasePath } from './utils.js';
 import { resolveLocalizedValue } from './services/i18n/messages.js';
+import { renderArticleBody, stripArticleImages } from './shared/article-body.js?v=20261223-article-image';
 
 // 本番(ルート)では ''、サブパス配信(GitHub Pages 等)では '/.../05_support' を前置する
 const BASE = resolveSupportBasePath();
@@ -10,6 +11,7 @@ const CATEGORY_META = {
     'getting-started':  { icon: 'rocket_launch',   accent: HC_ACCENT },
     'account':          { icon: 'manage_accounts', accent: HC_ACCENT },
     'how-to-use':       { icon: 'tune',            accent: HC_ACCENT },
+    'features':         { icon: 'widgets',         accent: HC_ACCENT },
     'plans-billing':    { icon: 'receipt_long',    accent: HC_ACCENT },
     'troubleshooting':  { icon: 'troubleshoot',    accent: HC_ACCENT },
     'tutorial':         { icon: 'play_circle',     accent: HC_ACCENT },
@@ -34,20 +36,6 @@ function loc(value) {
 
 const FEEDBACK_STORAGE_KEY = 'helpArticleFeedback';
 
-function normalizeSupportHref(url) {
-    const cleaned = String(url || '').replace(/["'<>]/g, '');
-    if (/^(https?:|mailto:|tel:|#)/i.test(cleaned)) return cleaned;
-    if (cleaned.startsWith('/')) return `${BASE}${cleaned}`;
-    if (cleaned.startsWith('help-content.html')) {
-        return cleaned.replace(/^help-content\.html/, `${BASE}/help-content/`);
-    }
-    if (cleaned === 'help.html') return `${BASE}/help/`;
-    if (cleaned === 'faq.html') return `${BASE}/faq/`;
-    if (cleaned === 'contact.html') return `${BASE}/contact/`;
-    if (cleaned === 'bug-report.html') return `${BASE}/contact/`;
-    return cleaned;
-}
-
 function getFeedbackStore() {
     try {
         const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
@@ -61,101 +49,6 @@ function setFeedbackStore(store) {
     try {
         localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(store));
     } catch (_e) { /* no-op */ }
-}
-
-function renderArticleBody(rawText) {
-    if (!rawText) return '';
-    const lines = String(rawText).split(/\r?\n/);
-    const out = [];
-    let listType = null; // 'ul' | 'ol' | null
-    let paragraphBuffer = [];
-
-    const flushParagraph = () => {
-        if (paragraphBuffer.length) {
-            out.push(`<p>${inline(paragraphBuffer.join(' '))}</p>`);
-            paragraphBuffer = [];
-        }
-    };
-    const closeList = () => {
-        if (listType) {
-            out.push(`</${listType}>`);
-            listType = null;
-        }
-    };
-    const openList = (type) => {
-        if (listType !== type) {
-            closeList();
-            out.push(`<${type}>`);
-            listType = type;
-        }
-    };
-
-    function inline(text) {
-        let safe = escapeHtml(text);
-        safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        safe = safe.replace(/\`([^\`]+)\`/g, '<code>$1</code>');
-        // [label](url) — url は内部ヘルプ記事・外部URLいずれも許容。内部は相対リンク化。
-        safe = safe.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, url) => {
-            const safeUrl = normalizeSupportHref(url);
-            return `<a href="${safeUrl}" class="text-primary hover:underline">${label}</a>`;
-        });
-        return safe;
-    }
-
-    for (const raw of lines) {
-        const line = raw.trimEnd();
-
-        if (!line.trim()) {
-            flushParagraph();
-            closeList();
-            continue;
-        }
-
-        let m;
-        // 見出し  ## Heading
-        m = /^##\s+(.+)$/.exec(line);
-        if (m) {
-            flushParagraph();
-            closeList();
-            out.push(`<h3>${inline(m[1])}</h3>`);
-            continue;
-        }
-
-        // 引用  > note
-        m = /^>\s+(.+)$/.exec(line);
-        if (m) {
-            flushParagraph();
-            closeList();
-            out.push(`<blockquote>${inline(m[1])}</blockquote>`);
-            continue;
-        }
-
-        // 順序付きリスト  1. item
-        m = /^(\d+)\.\s+(.+)$/.exec(line);
-        if (m) {
-            flushParagraph();
-            openList('ol');
-            out.push(`<li>${inline(m[2])}</li>`);
-            continue;
-        }
-
-        // 箇条書き  - item
-        m = /^-\s+(.+)$/.exec(line);
-        if (m) {
-            flushParagraph();
-            openList('ul');
-            out.push(`<li>${inline(m[1])}</li>`);
-            continue;
-        }
-
-        // 通常段落
-        closeList();
-        paragraphBuffer.push(line);
-    }
-    flushParagraph();
-    closeList();
-
-    return out.join('\n');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -293,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (this.state.filterTerm) {
                 const q = this.state.filterTerm.toLowerCase();
                 articles = allArticles.filter(a => {
-                    const hay = `${loc(a.question)} ${loc(a.summary || a.answer || '')}`.toLowerCase();
+                    const hay = `${loc(a.question)} ${stripArticleImages(loc(a.summary || a.answer || ''))}`.toLowerCase();
                     return hay.includes(q);
                 });
             }
@@ -366,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         renderListItem(article, meta) {
             const title = loc(article.question);
-            const summary = loc(article.summary) || (loc(article.answer) ? loc(article.answer).replace(/\s+/g, ' ').slice(0, 100) : '');
+            const summary = loc(article.summary) || (loc(article.answer) ? stripArticleImages(loc(article.answer)).replace(/\s+/g, ' ').slice(0, 100) : '');
             const metaHtml = [];
             if (article.isFeatured) {
                 metaHtml.push(`<span class="hc-content-item__badge hc-content-item__badge--featured"><span class="material-icons" aria-hidden="true">star</span>よく読まれている</span>`);
@@ -454,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <article class="help-content-article">
                     ${videoEmbed}
                     <div class="prose max-w-none help-article-body">
-                        ${renderArticleBody(loc(article.answer))}
+                        ${renderArticleBody(loc(article.answer), { base: BASE })}
                     </div>
                 </article>
                 <section class="hc-feedback" data-article-id="${escapeHtml(article.id)}" aria-label="記事のフィードバック">
@@ -504,7 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return related.map(article => {
                 const m = getCategoryMeta(article._categoryId);
                 const title = loc(article.question);
-                const summary = loc(article.summary) || (loc(article.answer) ? loc(article.answer).replace(/\s+/g, ' ').slice(0, 80) : '');
+                const summary = loc(article.summary) || (loc(article.answer) ? stripArticleImages(loc(article.answer)).replace(/\s+/g, ' ').slice(0, 80) : '');
                 return `
                     <a class="hc-content-item" href="${BASE}/help-content/?article=${encodeURIComponent(article.id)}" style="--hc-accent: ${m.accent};" aria-label="${escapeHtml(title)}">
                         <div class="hc-content-item__body">
@@ -524,7 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const results = this.state.faqData.categories.flatMap(category =>
                 category.questions.map(q => ({...q, _categoryName: loc(category.name), _categoryId: category.id}))
             ).filter(q => {
-                const content = `${loc(q.question)} ${loc(q.answer)}`.toLowerCase();
+                const content = `${loc(q.question)} ${stripArticleImages(loc(q.answer))}`.toLowerCase();
                 return searchKeywords.every(kw => content.includes(kw));
             });
 
@@ -553,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const resultsHtml = results.map(article => {
                 const m = getCategoryMeta(article._categoryId);
                 let highlightedQuestion = escapeHtml(loc(article.question));
-                const summaryRaw = loc(article.summary) || (loc(article.answer) ? loc(article.answer).replace(/\s+/g, ' ').slice(0, 140) : '');
+                const summaryRaw = loc(article.summary) || (loc(article.answer) ? stripArticleImages(loc(article.answer)).replace(/\s+/g, ' ').slice(0, 140) : '');
                 let highlightedSummary = escapeHtml(summaryRaw);
                 searchKeywords.forEach(kw => {
                     const re = new RegExp(escRe(kw), 'gi');
