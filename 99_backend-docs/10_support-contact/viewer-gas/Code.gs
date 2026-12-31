@@ -96,7 +96,7 @@ function listContactSubmissions(accessToken, options) {
   var query = String(options.query || '').toLowerCase().trim();
   var limit = Math.min(Math.max(Number(options.limit || 100), 1), 200);
   var sheet = getSheet_();
-  var headers = ensureHeaders_(sheet);
+  var headers = readContactHeadersForView_(sheet);
   var values = sheet.getDataRange().getValues();
   var records = [];
   var counts = {
@@ -140,6 +140,7 @@ function listContactSubmissions(accessToken, options) {
   return {
     ok: true,
     viewerEmail: context.email,
+    readOnly: context.readOnly,
     statuses: VIEWER_STATUSES,
     counts: counts,
     submissions: records.slice(0, limit)
@@ -185,6 +186,13 @@ function updateContactSubmissionStatus(accessToken, submissionId, status, note) 
     throw new Error('対応ステータスが不正です。');
   }
 
+  return withLegacyViewerWriteLock_(function () {
+    saveLegacyContactHandling_(submissionId, normalizedStatus, note, context.email);
+    return getContactSubmission(accessToken, submissionId);
+  });
+}
+
+function saveLegacyContactHandling_(submissionId, normalizedStatus, note, actorEmail) {
   var sheet = getSheet_();
   var headers = ensureHeaders_(sheet);
   var match = findSubmission_(submissionId, sheet, headers);
@@ -194,7 +202,7 @@ function updateContactSubmissionStatus(accessToken, submissionId, status, note) 
 
   var fields = {
     handled_status: normalizedStatus,
-    handled_by: context.email,
+    handled_by: actorEmail,
     handled_at: new Date().toISOString(),
     internal_note: String(note || '').trim()
   };
@@ -204,8 +212,6 @@ function updateContactSubmissionStatus(accessToken, submissionId, status, note) 
       sheet.getRange(match.rowNumber, colIndex + 1).setValue(fields[key]);
     }
   });
-
-  return getContactSubmission(accessToken, submissionId);
 }
 
 function previewContactDbCleanup() {
@@ -216,7 +222,7 @@ function previewContactDbCleanup() {
 function executeContactDbCleanup(confirmation) {
   var operatorEmail = assertContactDbCleanupOperator_();
   assertContactDbCleanupConfirmation_(confirmation);
-  return executeContactDbCleanup_(operatorEmail);
+  return withLegacyViewerWriteLock_(function () { return executeContactDbCleanup_(operatorEmail); });
 }
 
 function previewResidualAttachmentCleanup() {
@@ -227,7 +233,40 @@ function previewResidualAttachmentCleanup() {
 function executeResidualAttachmentCleanup(confirmation) {
   var operatorEmail = assertContactDbCleanupOperator_();
   assertContactDbCleanupConfirmation_(confirmation);
-  return inspectResidualAttachmentCleanup_(operatorEmail, true);
+  return withLegacyViewerWriteLock_(function () { return inspectResidualAttachmentCleanup_(operatorEmail, true); });
+}
+
+function legacyViewerWritesEnabled_() {
+  return getProperty_('CONTACT_LEGACY_VIEWER_WRITE_MODE', 'read_only') === 'enabled';
+}
+
+function withLegacyViewerWriteLock_(operation) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (!legacyViewerWritesEnabled_()) {
+      throw new Error('閲覧専用のため変更できません。 [CONTACT_READ_ONLY]');
+    }
+    try {
+      return operation();
+    } finally {
+      SpreadsheetApp.flush();
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Operator evidence for this project only, once all its write paths use this lock.
+function verifyLegacyViewerWriteDrain_() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (legacyViewerWritesEnabled_()) throw new Error('旧ビューアの書き込みを停止してください。');
+    console.info('CONTACT_LEGACY_VIEWER_WRITE_DRAIN_LOCK_ACQUIRED');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function buildContactDbCleanupPreview_(operatorEmail) {
@@ -283,7 +322,7 @@ function executeContactDbCleanup_(operatorEmail) {
 
 function buildContactDbCleanupPlan_(sheet) {
   sheet = sheet || getSheet_();
-  var headers = ensureHeaders_(sheet);
+  var headers = readContactHeadersForView_(sheet);
   var values = sheet.getDataRange().getValues();
   var candidates = [];
 
@@ -524,7 +563,8 @@ function getViewerContext_(accessToken) {
     email: email || '確認リンク',
     allowed: allowed,
     authMode: 'token',
-    tokenConfigured: !!configuredToken
+    tokenConfigured: !!configuredToken,
+    readOnly: !legacyViewerWritesEnabled_()
   };
 }
 
@@ -567,15 +607,26 @@ function getSheet_() {
   if (!sheet) {
     throw new Error('問い合わせ保存シートが見つかりません。');
   }
-  ensureHeaders_(sheet);
   return sheet;
 }
 
-function ensureHeaders_(sheet) {
+function readContactHeaders_(sheet) {
   var lastColumn = Math.max(sheet.getLastColumn(), CONTACT_HEADERS.length);
-  var current = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function (value) {
+  return sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function (value) {
     return String(value || '').trim();
   });
+}
+
+function readContactHeadersForView_(sheet) {
+  var headers = readContactHeaders_(sheet);
+  if (headers.indexOf('submission_id') === -1) {
+    throw new Error('受付ID列が見つかりません。管理者に確認してください。');
+  }
+  return headers;
+}
+
+function ensureHeaders_(sheet) {
+  var current = readContactHeaders_(sheet);
   var hasAnyHeader = current.some(function (value) { return !!value; });
   if (!hasAnyHeader) {
     sheet.getRange(1, 1, 1, CONTACT_HEADERS.length).setValues([CONTACT_HEADERS]);
@@ -599,7 +650,7 @@ function findSubmission_(submissionId, sheet, headers) {
   var targetId = String(submissionId || '').trim();
   if (!targetId) return null;
   sheet = sheet || getSheet_();
-  headers = headers || ensureHeaders_(sheet);
+  headers = headers || readContactHeadersForView_(sheet);
   var values = sheet.getDataRange().getValues();
   var idIndex = headers.indexOf('submission_id');
   for (var rowIndex = 1; rowIndex < values.length; rowIndex++) {
